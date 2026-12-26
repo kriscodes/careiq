@@ -31,8 +31,11 @@ Reuse `WorkflowError` and `AccessError` where they fit. Preserve status codes, s
 - Changed business logic needs tests for success, invalid input, denied access and any relevant concurrency or idempotency behavior.
 - `pnpm coverage:changed` requires 80% coverage of changed executable lines. Set `COVERAGE_BASE_SHA` to the reviewed base commit; CI supplies it.
 
+## Adding a workflow command
+
+Staff commands live in `apps/api/src/services/workflow/commands/`, one file per area. Add a handler to the matching file and list it in that file's exported map. The dispatcher in `workflow.service.ts` supplies the transaction, tenant scope, idempotency check and audit record; the handler checks the revision and applies the change. Add a case to `workflow-commands.test.ts`.
+
 ## Refactor priorities
 
-1. **Workflow service:** separate read-model projections from command handlers, then group handlers by appointments, documents, requests and forms. Keep transaction scope, authorization, concurrency, idempotency and audit writing explicit. Extract one boundary at a time with existing integration coverage.
-2. **Workflow workspace:** separate snapshot and schedule loading, selection and navigation state, and modal and form behavior into focused hooks and components. Preserve cancellation, stale-response protection and access-denial resets.
-3. **Schema organization:** group related declarations while preserving exports, foreign-key dependencies and migration history. Do not edit applied migrations.
+1. **Workflow workspace:** separate snapshot and schedule loading, selection and navigation state, and modal and form behavior into focused hooks and components. Preserve cancellation, stale-response protection and access-denial resets.
+2. **Schema organization:** group related declarations while preserving exports, foreign-key dependencies and migration history. Do not edit applied migrations.
