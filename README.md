@@ -107,6 +107,6 @@ CareIQ is in development. Demonstrations use synthetic records. Provider integra
 | Development      | [Development guide](docs/development.md), [local environment](docs/local-review.md)                                                                                                          |
 | Operations       | [Release checks](docs/deployment/release-verification.md), [security hardening](docs/security-hardening.md), [owner checklist](docs/security/owner-security-checklist.md)                    |
 | Staff operations | [Manager and manual insurance verification](docs/manager-insurance-implementation.md), [team activity](docs/manager-team-activity.md), [notifications](docs/notifications-implementation.md) |
-| Engineering      | [Architecture](docs/architecture.md), [ADRs](docs/decisions), [API contract](docs/design/workflow/runtime-contract.md)                                                                       |
+| Engineering      | [Architecture](docs/architecture.md), [ADRs](docs/decisions), [code quality](docs/code-quality.md), [API contract](docs/design/workflow/runtime-contract.md)                                 |
 
 CareIQ is developed around complete vertical workflows. Architectural decisions are recorded where they affect data boundaries, API contracts, or operating behavior; product details evolve through discovery and review.

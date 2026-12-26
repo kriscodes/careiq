@@ -21,6 +21,7 @@ import { invitationEmailMatches } from '@/lib/access-flow';
 import { PracticeSettings, type PracticeSettingsCloseResult } from './PracticeSettings';
 import { PracticeOnboarding } from './access/PracticeOnboarding';
 import { PracticeManagement } from './access/PracticeManagement';
+import { NoPractice } from './access/NoPractice';
 import { SignOutButton } from './access/SignOutButton';
 import { PracticeHome } from './access/PracticeHome';
 import { AccessLoading } from './access/AccessLoading';
@@ -140,12 +141,34 @@ function PracticeEntry({
   onPersonalAccount: () => void;
 }) {
   const { t, uiError } = useI18n();
+  const { user } = useUser();
   const { setActive, isLoaded, userMemberships } = useOrganizationList({
     userMemberships: { infinite: true, pageSize: 50 },
   });
 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // A missing active organization can still mean the user has memberships.
+  // Wait for a successful empty list before offering to switch identities.
+  if (
+    isLoaded &&
+    !userMemberships.isLoading &&
+    !userMemberships.error &&
+    !userMemberships.hasNextPage &&
+    userMemberships.data?.length === 0
+  ) {
+    return (
+      <NoPractice
+        email={user?.primaryEmailAddress?.emailAddress}
+        onInvitations={onInvitations}
+        onCreate={onCreate}
+      >
+        <button type="button" className="cq-a-link" onClick={onPersonalAccount}>
+          {t('access.home.personalAccount')}
+        </button>
+      </NoPractice>
+    );
+  }
   return (
     <AccessShell account={<UserButton />}>
       <AccessHeading title={t('access.copy.choose_your_practice')}>
@@ -189,13 +212,7 @@ function PracticeEntry({
               <span aria-hidden="true">→</span>
             </button>
           ))
-        ) : (
-          <div className="cq-a-note">
-            {t(
-              'access.copy.you_don_t_belong_to_a_practice_yet_use_an_invitation_from_your_team_or_set',
-            )}
-          </div>
-        )}
+        ) : null}
       </div>
       <AccessError>
         {error ||
@@ -276,7 +293,8 @@ function Invitations({
         {!isLoaded || userInvitations.isLoading ? (
           <AccessLoading label={t('access.copy.checking_invitations')} panel />
         ) : (
-          !userInvitations.data?.length && (
+          !userInvitations.error &&
+          userInvitations.data?.length === 0 && (
             <div className="cq-a-note">
               {t(
                 'access.copy.no_pending_invitations_for_this_account_if_your_invitation_has_expired_or',
@@ -684,8 +702,15 @@ export function PracticeAccess({
         <AccessHeading title={t('access.practice.unconfiguredTitle')} mark="building">
           {t('access.practice.unconfiguredDescription')}
         </AccessHeading>
+        {user?.primaryEmailAddress && (
+          <div className="cq-a-note cq-a-identity">
+            {t('access.auth.signedInAs')}
+            <strong>{user.primaryEmailAddress.emailAddress}</strong>
+          </div>
+        )}
         <div className="cq-a-actions">
-          <button type="button" className="cq-a-primary" onClick={() => setView('onboarding')}>
+          <SignOutButton className="cq-a-primary">{t('access.auth.switchAccount')}</SignOutButton>
+          <button type="button" className="cq-a-secondary" onClick={() => setView('onboarding')}>
             {t('access.copy.set_up_a_new_practice')}
           </button>
           <button type="button" className="cq-a-secondary" onClick={() => setView('practices')}>
@@ -695,7 +720,6 @@ export function PracticeAccess({
             {t('access.copy.view_my_invitations')}
           </button>
           {personalAction}
-          <SignOutButton />
         </div>
       </AccessShell>
     );

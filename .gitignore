@@ -59,7 +59,9 @@ __pycache__/
 apps/web/public/.well-known/careiq-release.json
 apps/marketing/public/.well-known/careiq-release.json
 
-# Local tooling and working records
+# Local tooling and working records. `next dev` regenerates the agent files under apps/.
+apps/*/AGENTS.md
+apps/*/CLAUDE.md
 .agents/
 .claude/
 .codex/

@@ -1,6 +1,6 @@
 # Manager team activity
 
-This extends the existing Manager dashboard with activity across the current authorized location. Protected production browser acceptance remains pending; this feature does not establish a connected payer integration.
+Deployed November 2, 2026, with migration `0048` and API/web commit `7d2cabe`; see the [release evidence and remaining acceptance work](https://github.com/kriscodes/careiq/blob/d7cecfdf2ecaed9b92b9bbbd726e5096cc44f9bf/docs/verification/e2e-release-2026-11-02.md). This extends the existing Manager dashboard with activity across the current authorized location. Protected production browser acceptance remains pending; this feature does not establish a connected payer integration.
 
 ## Manager workflow
 
@@ -36,4 +36,4 @@ The dedicated `audit.manager_activity(date,date)` helper exposes only the approv
 
 Migration `0048_manager_activity.sql` is additive. Apply it through the existing verified migration runner before enabling the API; the runtime release check requires the protected helper and its restricted grants. Previously applied migrations remain unchanged.
 
-The implementation is recorded in commit `4f3e1f3`.
+The implementation is recorded in commit `4f3e1f3`. Its original local verification used only runner-owned loopback test/review databases; results and limits are recorded in [the November 2 verification record](https://github.com/kriscodes/careiq/blob/d7cecfdf2ecaed9b92b9bbbd726e5096cc44f9bf/docs/verification/manager-team-activity-2026-11-02.md). Current migration, source promotion, deployment and hosted acceptance status is tracked separately in [the November 2 end-to-end release record](https://github.com/kriscodes/careiq/blob/d7cecfdf2ecaed9b92b9bbbd726e5096cc44f9bf/docs/verification/e2e-release-2026-11-02.md).

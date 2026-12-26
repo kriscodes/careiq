@@ -5,7 +5,8 @@ These rules apply to AI coding agents and to anyone else changing this repositor
 ## Working in the checkout
 
 - Work in the existing checkout and preserve uncommitted changes. Do not clone a fresh copy, fetch or pull as part of routine work.
-- Before changing an application, read its local `AGENTS.md` and the relevant installed framework guidance.
+- Before changing an application, read the installed framework guidance. Both frontends use a recent Next.js version; its guides are in `node_modules/next/dist/docs/` inside each app.
+- Follow the naming, type and coverage rules in [code quality](docs/code-quality.md).
 
 ## Data and credentials
 

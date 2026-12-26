@@ -54,24 +54,26 @@ test('Little hello remains white under dark system settings on desktop and 320px
     await page.setViewportSize({ width, height: width === 320 ? 812 : 900 });
     await page.goto(`${harnessUrl}/?component=auth&providers=google`);
     await expect(
-      page.getByRole('heading', { name: 'Good to see you.', exact: true }),
+      page.getByRole('heading', { name: 'Sign in to CareIQ', exact: true }),
     ).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expectWhite(page);
     await capture(page, `signin-dark-system-${width}`);
-    await page.getByRole('button', { name: 'Forgot Password?', exact: true }).click();
+    await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: 'Let’s get you back in.', exact: true }),
+      page.getByRole('heading', { name: 'Reset your password', exact: true }),
     ).toBeVisible();
     await expectWhite(page);
     await capture(page, `forgot-dark-system-${width}`);
-    await page.getByLabel('Email Address', { exact: true }).fill('synthetic@example.invalid');
+    await page.getByLabel('Email address', { exact: true }).fill('synthetic@example.invalid');
     await page.getByRole('button', { name: /Send Reset Code/ }).click();
     await expect(page.getByLabel('Verification Code', { exact: true })).toBeVisible();
     await expectWhite(page);
     await capture(page, `reset-code-dark-system-${width}`);
     await page.goto(`${harnessUrl}/?component=auth&mode=signup&providers=google`);
-    await expect(page.getByRole('heading', { name: 'A little hello.', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Create an account', exact: true }),
+    ).toBeVisible();
     await expectWhite(page);
     await capture(page, `signup-dark-system-${width}`);
   }
@@ -92,7 +94,7 @@ test('local fonts and character assets are actual files and missing brand reques
   page.on('pageerror', (error) => failures.push(error.message));
   await page.goto(`${harnessUrl}/?component=auth&providers=google,microsoft,apple`);
   await expect(
-    page.getByRole('button', { name: 'Continue With Google', exact: true }),
+    page.getByRole('button', { name: 'Continue with Google', exact: true }),
   ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   expect(
@@ -132,29 +134,35 @@ test('keyboard recovery moves focus to each step and keeps the help dialog rever
   harnessUrl,
 }) => {
   await page.goto(`${harnessUrl}/?component=auth`);
-  await expect(page.getByRole('heading', { name: 'Good to see you.', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Sign in to CareIQ', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByLabel('Email Address', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Work email', { exact: true })).toBeFocused();
   await page.keyboard.type('synthetic@example.invalid');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Forgot Password?', exact: true })).toBeFocused();
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Show Password' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Forgot password?', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('heading', { name: 'Let’s get you back in.', exact: true }),
+    page.getByRole('heading', { name: 'Reset your password', exact: true }),
   ).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByLabel('Email Address', { exact: true })).toBeFocused();
-  await page.keyboard.type('synthetic@example.invalid');
+  await expect(page.getByLabel('Email address', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Email address', { exact: true })).toHaveValue(
+    'synthetic@example.invalid',
+  );
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: /Send Reset Code/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Check Your Email', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Need A Hand?', exact: true }).focus();
+  await page.getByRole('button', { name: 'Help', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'Need A Hand?', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
 });
 
 test('provider choices use only the configured allowlist and preserve a safe callback', async ({
@@ -163,16 +171,14 @@ test('provider choices use only the configured allowlist and preserve a safe cal
 }) => {
   await page.goto(`${harnessUrl}/?component=auth&providers=unknown,passkey,sso`);
   await expect(page.locator('.cq-a-social')).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Other Ways To Sign In', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /other ways/i })).toHaveCount(0);
   for (const mode of ['signin', 'signup'] as const) {
     await page.goto(
       `${harnessUrl}/?component=auth&mode=${mode}&providers=google,microsoft,apple,google,unknown&returnTo=%2Fpatient-paperwork`,
     );
     await expect(page.locator('.cq-a-social')).toHaveCount(3);
     for (const provider of ['Google', 'Microsoft', 'Apple']) {
-      await page.getByRole('button', { name: `Continue With ${provider}`, exact: true }).click();
+      await page.getByRole('button', { name: `Continue with ${provider}`, exact: true }).click();
       await expect
         .poll(async () => (await calls(page)).filter((call) => call.name === 'providerSSO').length)
         .toBeGreaterThan(0);
@@ -197,7 +203,7 @@ test('provider choices use only the configured allowlist and preserve a safe cal
   await page.goto(
     `${harnessUrl}/?component=auth&providers=google&returnTo=https%3A%2F%2Foutside.invalid`,
   );
-  await page.getByRole('button', { name: 'Continue With Google', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
   expect((await calls(page)).find((call) => call.name === 'providerSSO')?.input).toMatchObject({
     redirectUrl: '/session-tasks?returnTo=%2F',
     redirectCallbackUrl: '/sign-in?returnTo=%2F#/sso-callback',
@@ -209,28 +215,28 @@ test('provider errors stay private and pending redirects cannot submit credentia
   harnessUrl,
 }) => {
   await page.goto(`${harnessUrl}/?component=auth&scenario=auth-provider-error&providers=google`);
-  await page.getByRole('button', { name: 'Continue With Google', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Please try again');
   await expect(page.getByRole('alert')).not.toContainText('private provider secret');
   await expect(
-    page.getByRole('button', { name: 'Continue With Google', exact: true }),
+    page.getByRole('button', { name: 'Continue with Google', exact: true }),
   ).toBeEnabled();
   await page.goto(`${harnessUrl}/?component=auth&scenario=auth-provider-pending&providers=google`);
   await page
-    .getByRole('button', { name: 'Continue With Google', exact: true })
+    .getByRole('button', { name: 'Continue with Google', exact: true })
     .evaluate((button) => {
       (button as HTMLButtonElement).click();
       (button as HTMLButtonElement).click();
     });
   await expect(
-    page.getByRole('button', { name: 'Continue With Google', exact: true }),
+    page.getByRole('button', { name: 'Continue with Google', exact: true }),
   ).toBeDisabled();
-  await expect(page.getByLabel('Email Address', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Work email', { exact: true })).toBeDisabled();
   expect((await calls(page)).filter((call) => call.name === 'providerSSO')).toHaveLength(1);
   expect((await calls(page)).filter((call) => call.name === 'password')).toHaveLength(0);
   await page.evaluate(() => window.__careiqAuthFetch!.resolveProvider());
   await expect(
-    page.getByRole('button', { name: 'Continue With Google', exact: true }),
+    page.getByRole('button', { name: 'Continue with Google', exact: true }),
   ).toBeEnabled();
 });
 
@@ -305,13 +311,18 @@ test('a signed-in patient without a portal grant sees no paperwork or staff work
         : { items: [], hasMore: false, nextCursor: null },
     });
   });
-  await page.goto(`${harnessUrl}/?component=patient-paperwork`);
+  const item = '11111111-1111-4111-8111-111111111111';
+  await page.goto(harnessUrl + '/?component=patient-paperwork&item=' + item);
   await expect(
     page.getByText('The practice must confirm your access before these choices are available.', {
       exact: true,
     }),
   ).toBeVisible();
   await expect(page.locator('.wf-paperwork-list article')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use a different account' }).click();
+  expect((await calls(page)).find((call) => call.name === 'signOut')?.input).toEqual({
+    redirectUrl: '/sign-in?returnTo=' + encodeURIComponent('/patient-paperwork?item=' + item),
+  });
   await expect(page.getByRole('button', { name: 'Patients', exact: true })).toHaveCount(0);
   expect(
     requests.every(
@@ -322,9 +333,9 @@ test('a signed-in patient without a portal grant sees no paperwork or staff work
 
 async function submitTrustPassword(page: Page, harnessUrl: string, scenario: string) {
   await page.goto(`${harnessUrl}/?component=auth&scenario=${scenario}`);
-  await page.getByLabel('Email Address', { exact: true }).fill('synthetic@example.invalid');
+  await page.getByLabel('Work email', { exact: true }).fill('synthetic@example.invalid');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-password');
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 test('new-device trust requires an explicit send and a valid code before finalization', async ({
@@ -518,7 +529,7 @@ test('back from a recovery code restores a supported factor without sending a co
 }) => {
   await submitTrustPassword(page, harnessUrl, 'auth-trust-backup');
   await page.getByRole('button', { name: '← Back', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Good to see you.', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to CareIQ', exact: true })).toBeVisible();
   await expect(page.getByLabel('Verification Code', { exact: true })).toHaveCount(0);
   expect(
     (await calls(page)).filter((call) =>
@@ -536,3 +547,51 @@ test('back from a recovery code restores a supported factor without sending a co
     ),
   ).toHaveLength(0);
 });
+
+for (const mode of ['signin', 'signup']) {
+  test(
+    'paperwork ' + mode + ' uses patient language and preserves the requested copy',
+    async ({ page, harnessUrl }) => {
+      const destination = '/patient-paperwork?item=11111111-1111-4111-8111-111111111111';
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.goto(
+        harnessUrl +
+          '/?component=auth&mode=' +
+          mode +
+          '&providers=google&returnTo=' +
+          encodeURIComponent(destination),
+      );
+      await expect(page.getByLabel('Email address', { exact: true })).toHaveAttribute(
+        'placeholder',
+        'you@example.com',
+      );
+      await expect(page.getByText(/where you received your paperwork link/)).toBeVisible();
+      await expect(page.getByRole('button', { name: /other ways/i })).toHaveCount(0);
+      await expect(
+        page.getByRole('link', {
+          name: mode === 'signup' ? 'Sign in' : 'Create an account',
+          exact: true,
+        }),
+      ).toHaveAttribute(
+        'href',
+        (mode === 'signup' ? '/sign-in' : '/sign-up') +
+          '?returnTo=' +
+          encodeURIComponent(destination),
+      );
+      await page.getByRole('button', { name: 'Help', exact: true }).click();
+      await expect(page.getByRole('dialog')).toContainText('paperwork link');
+      await page.keyboard.press('Escape');
+      await page.getByLabel('Interface Language').selectOption('es');
+      await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeVisible();
+      await expect(
+        page.getByText(/enlace a tus formularios/).filter({ visible: true }),
+      ).toBeVisible();
+      await expectWhite(page);
+      await page.getByRole('button', { name: 'Continuar con Google' }).click();
+      expect((await calls(page)).find((call) => call.name === 'providerSSO')?.input).toMatchObject({
+        source: mode,
+        redirectUrl: '/session-tasks?returnTo=' + encodeURIComponent(destination),
+      });
+    },
+  );
+}

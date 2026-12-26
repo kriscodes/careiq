@@ -2,7 +2,7 @@
 
 Implementation date: October 5, 2026. Decision: [ADR-017](decisions/017-practice-location-membership-model.md). This is a repository implementation and staged rollout guide; production has not been migrated by this change.
 
-Current policy update: October 31, 2026 adds the reviewed owner-operator preset and editable owner restrictions described below.
+Current policy update: October 31, 2026 adds the reviewed owner-operator preset and editable owner restrictions described below. The [consistent navigation record](https://github.com/kriscodes/careiq/blob/d7cecfdf2ecaed9b92b9bbbd726e5096cc44f9bf/docs/verification/consistent-navigation-2026-10-31.md) documents the shared signed-in frame, stable destination order and guarded auxiliary pages. The original rollout history remains applicable; see [owner-operator verification and pending acceptance](https://github.com/kriscodes/careiq/blob/d7cecfdf2ecaed9b92b9bbbd726e5096cc44f9bf/docs/verification/owner-operator-2026-10-31.md).
 
 ## Product behavior
 
