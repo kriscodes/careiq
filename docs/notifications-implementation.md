@@ -2,6 +2,8 @@
 
 This implementation connects committed paperwork requests and completed copies to a durable delivery queue, adds patient communication choices, and supplies a staff inbox for assignments, ownership changes and overdue work. External delivery and the background worker default to disabled. Implementation or a successful local test does not activate a sender or establish production acceptance.
 
+The existing patient and staff email paths now include Little hello HTML with plain-text fallbacks. See [Little hello emails](little-hello-emails.md) for the reusable authentication catalog, image configuration and separate Clerk template activation. No new authentication send events are enabled.
+
 ## Application and API boundaries
 
 | Area | Implemented interface |
