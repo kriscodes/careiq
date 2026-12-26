@@ -138,6 +138,6 @@ Canonical integration points and exact source references are in the backend desi
 
 ## Verification scope
 
-`verification.json` records browser interactions and layout checks at 1440, 1024, 768, 390 and 320px, plus recovery states, patient states, channel queueing, duplicate prevention, original-send reconciliation, scope filtering, read-only details, read versus work status, explicit location policy editing, saved local preferences and dialog focus. Screenshots are in `screens/`.
+Browser interactions and layout were checked at 1440, 1024, 768, 390 and 320px, plus recovery states, patient states, channel queueing, duplicate prevention, original-send reconciliation, scope filtering, read-only details, read versus work status, explicit location policy editing, saved local preferences and dialog focus. Screenshots are in `screens/`.
 
 These checks validate the local design reference. Server authorization, provider behavior, exact-file access, native devices, migrations and full assistive-technology compliance require implementation acceptance from the separate checklist.

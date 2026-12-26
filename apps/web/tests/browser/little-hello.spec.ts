@@ -6,10 +6,7 @@ import { test, expect } from './harness';
 const calls = (page: Page) => page.evaluate(() => window.__careiqMockCalls || []);
 const json = (route: Route, data: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
-const captureDirectory = resolve(
-  __dirname,
-  '../../../../docs/verification/little-hello-2026-10-21',
-);
+const captureDirectory = resolve(__dirname, '../../test-results/captures');
 async function capture(page: Page, name: string) {
   if (process.env.CAREIQ_CAPTURE_LITTLE_HELLO !== '1') {
     return;

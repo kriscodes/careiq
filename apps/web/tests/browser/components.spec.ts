@@ -837,7 +837,7 @@ test('real Clerk preloaded auth state cannot make an unloaded sign-in proxy acti
     expect(stable.every((sample) => !sample.disabled && sample.cursor === 'pointer')).toBe(true);
     expect(navigations).toBe(1);
     if (process.env.CAREIQ_CAPTURE_AUTH === '1') {
-      const output = resolve(__dirname, '../../../../docs/verification/security-load-2026-10-17');
+      const output = resolve(__dirname, '../../test-results/captures');
       await page.screenshot({
         path: resolve(output, 'auth-sdk-unavailable-desktop.png'),
         fullPage: true,
