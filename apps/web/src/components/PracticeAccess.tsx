@@ -12,6 +12,7 @@ import { invitationEmailMatches } from "@/lib/access-flow";
 import { PracticeSettings } from "./PracticeSettings";
 import { PracticeOnboarding } from "./access/PracticeOnboarding";
 import { PracticeManagement } from "./access/PracticeManagement";
+import { NoPractice } from "./access/NoPractice";
 import { SignOutButton } from "./access/SignOutButton";
 import { AccessError, AccessHeading, AccessShell, AccessStatus } from "./access/AccessShell";
 
@@ -29,10 +30,19 @@ export function PracticePicker() {
 
 function PracticeEntry({ onCreate, onInvitations }: { onCreate: () => void; onInvitations: () => void }) {
   const { t, uiError } = useI18n();
+  const { user } = useUser();
   const { setActive, isLoaded, userMemberships } = useOrganizationList({ userMemberships: { infinite: true, pageSize: 50 } });
 
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  return <AccessShell account={<UserButton />}><AccessHeading title={t("access.copy.choose_your_practice")}>{t("access.copy.continue_with_one_of_the_practices_you_belong_to_or_set_up_a_new_practice")}</AccessHeading><div className="cq-a-options">{!isLoaded || userMemberships.isLoading ? <p role="status">{t("access.copy.checking_your_practices")}</p> : userMemberships.data?.length ? userMemberships.data.map(membership => <button className="cq-a-choice" key={membership.id} disabled={busy} onClick={async () => { if (!setActive) return; setBusy(true); setError(""); try { await setActive({ organization: membership.organization.id, navigate: ({ session, decorateUrl }) => { window.location.assign(decorateUrl(session.currentTask ? sessionTaskDestination("/") : "/")); } }); } catch (cause) { setError((cause instanceof ApiError ? uiError(cause) : authErrorMessage(cause, t))); } finally { setBusy(false); } }}><span><strong>{membership.organization.name}</strong><small>{accessRoleLabel(t, membership.role)}</small></span><span aria-hidden="true">→</span></button>) : <div className="cq-a-note">{t("access.copy.you_don_t_belong_to_a_practice_yet_use_an_invitation_from_your_team_or_set")}</div>}</div><AccessError>{error || (userMemberships.error ? t("access.copy.we_couldn_t_check_your_practices_try_again") : "")}</AccessError>{userMemberships.error && <button className="cq-a-secondary" onClick={() => void userMemberships.revalidate?.().catch(cause => setError((cause instanceof ApiError ? uiError(cause) : authErrorMessage(cause, t))))}>{t("access.copy.try_again")}</button>}{userMemberships.hasNextPage && <button className="cq-a-link" onClick={() => void userMemberships.fetchNext()}>{t("access.copy.more_practices")}</button>}<div className="cq-a-actions"><button className="cq-a-primary" onClick={onInvitations}>{t("access.copy.view_my_invitations")}</button><button className="cq-a-secondary" onClick={onCreate}>{t("access.copy.set_up_a_new_practice")}</button><SignOutButton /></div></AccessShell>;
+  if (isLoaded && !userMemberships.isLoading && !userMemberships.error &&
+      !userMemberships.hasNextPage && userMemberships.data?.length === 0) {
+    return <NoPractice
+      email={user?.primaryEmailAddress?.emailAddress}
+      onInvitations={onInvitations}
+      onCreate={onCreate}
+    />;
+  }
+  return <AccessShell account={<UserButton />}><AccessHeading title={t("access.copy.choose_your_practice")}>{t("access.copy.continue_with_one_of_the_practices_you_belong_to_or_set_up_a_new_practice")}</AccessHeading><div className="cq-a-options">{!isLoaded || userMemberships.isLoading ? <p role="status">{t("access.copy.checking_your_practices")}</p> : userMemberships.data?.length ? userMemberships.data.map(membership => <button className="cq-a-choice" key={membership.id} disabled={busy} onClick={async () => { if (!setActive) return; setBusy(true); setError(""); try { await setActive({ organization: membership.organization.id, navigate: ({ session, decorateUrl }) => { window.location.assign(decorateUrl(session.currentTask ? sessionTaskDestination("/") : "/")); } }); } catch (cause) { setError((cause instanceof ApiError ? uiError(cause) : authErrorMessage(cause, t))); } finally { setBusy(false); } }}><span><strong>{membership.organization.name}</strong><small>{accessRoleLabel(t, membership.role)}</small></span><span aria-hidden="true">→</span></button>) : null}</div><AccessError>{error || (userMemberships.error ? t("access.copy.we_couldn_t_check_your_practices_try_again") : "")}</AccessError>{userMemberships.error && <button className="cq-a-secondary" onClick={() => void userMemberships.revalidate?.().catch(cause => setError((cause instanceof ApiError ? uiError(cause) : authErrorMessage(cause, t))))}>{t("access.copy.try_again")}</button>}{userMemberships.hasNextPage && <button className="cq-a-link" onClick={() => void userMemberships.fetchNext()}>{t("access.copy.more_practices")}</button>}<div className="cq-a-actions"><button className="cq-a-primary" onClick={onInvitations}>{t("access.copy.view_my_invitations")}</button><button className="cq-a-secondary" onClick={onCreate}>{t("access.copy.set_up_a_new_practice")}</button><SignOutButton /></div></AccessShell>;
 }
 
 function Invitations({ onBack }: { onBack: () => void }) {
@@ -42,7 +52,7 @@ function Invitations({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
   useEffect(() => { const controller = new AbortController(); lifetime.current = controller; return () => controller.abort(); }, []);
-  return <AccessShell account={<UserButton />}><button className="cq-a-link cq-a-back" disabled={busy} onClick={onBack}>{t("access.copy.back_to_your_practices")}</button><AccessHeading title={t("access.copy.join_your_team")} mark="users">{t("access.copy.sign_in_with_the_email_address_that_received_your_invitation_your_practice")}</AccessHeading><p className="cq-a-account">{user?.primaryEmailAddress?.emailAddress}</p><div className="cq-a-options">{!isLoaded || userInvitations.isLoading ? <p role="status">{t("access.copy.checking_invitations")}</p> : !userInvitations.data?.length && <div className="cq-a-note">{t("access.copy.no_pending_invitations_for_this_account_if_your_invitation_has_expired_or")}</div>}{userInvitations.data?.map(invitation => <section className="cq-a-summary" key={invitation.id}><section><h2>{t("access.invitation.for", { email: invitation.emailAddress })}</h2><strong>{invitation.publicOrganizationData.name}</strong><button className="cq-a-primary" disabled={busy} style={{ marginTop: 20 }} onClick={async () => {
+  return <AccessShell account={<UserButton />}><button className="cq-a-link cq-a-back" disabled={busy} onClick={onBack}>{t("access.copy.back_to_your_practices")}</button><AccessHeading title={t("access.copy.join_your_team")} mark="users">{t("access.copy.sign_in_with_the_email_address_that_received_your_invitation_your_practice")}</AccessHeading><p className="cq-a-account">{user?.primaryEmailAddress?.emailAddress}</p><div className="cq-a-options">{!isLoaded || userInvitations.isLoading ? <p role="status">{t("access.copy.checking_invitations")}</p> : !userInvitations.error && userInvitations.data?.length === 0 && <div className="cq-a-note">{t("access.copy.no_pending_invitations_for_this_account_if_your_invitation_has_expired_or")}</div>}{userInvitations.data?.map(invitation => <section className="cq-a-summary" key={invitation.id}><section><h2>{t("access.invitation.for", { email: invitation.emailAddress })}</h2><strong>{invitation.publicOrganizationData.name}</strong><button className="cq-a-primary" disabled={busy} style={{ marginTop: 20 }} onClick={async () => {
     if (!setActive) return;
     const verified = user?.emailAddresses.filter(address => address.verification.status === "verified").map(address => address.emailAddress) || [];
     if (!invitationEmailMatches(verified, invitation.emailAddress)) { setError(t("access.invitation.verifyEmail", { email: invitation.emailAddress })); return; }
@@ -58,6 +68,7 @@ export function PracticeAccess({ orgId, initialView = "entry", intendedOrganizat
   // Translation changes update notifications without restarting access checks or clearing form drafts.
   const onLoadText = useEffectEvent((value: unknown, fallback?: string) => typeof value === "string" ? t(value) : value instanceof ApiError ? uiError(value, fallback) : authErrorMessage(value, t));
   const { getToken } = useAuth();
+  const { user } = useUser();
   const [context, setContext] = useState<AccessContext | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0); const [locationId, setLocationId] = useState("");
@@ -101,6 +112,17 @@ export function PracticeAccess({ orgId, initialView = "entry", intendedOrganizat
   if (view === "invitations") return <Invitations onBack={() => setView("entry")} />;
   if (view === "onboarding") return <PracticeOnboarding onInvitations={() => setView("invitations")} />;
   if (view === "practices" || (intendedOrganizationId && intendedOrganizationId !== context.orgId)) return <PracticeEntry onCreate={() => setView("onboarding")} onInvitations={() => setView("invitations")} />;
+  if (context.orgId && !context.practice) {
+    return <NoPractice
+      email={user?.primaryEmailAddress?.emailAddress}
+      onInvitations={() => setView("invitations")}
+      onCreate={() => setView("onboarding")}
+    >
+      <button type="button" className="cq-a-link" onClick={() => setView("practices")}>
+        {t("access.copy.choose_your_practice")}
+      </button>
+    </NoPractice>;
+  }
   if (!context.practice || context.onboarding === "required") return <PracticeEntry onCreate={() => setView("onboarding")} onInvitations={() => setView("invitations")} />;
   const manage = context.management.locations || context.management.members;
   if (context.practice.status !== "active" || ["suspended", "revoked"].includes(context.enrollmentStatus || "")) return <AccessShell account={<UserButton />}><AccessHeading title={t("access.copy.your_access_has_changed")}>{t("access.copy.you_can_t_open_this_practice_right_now_ask_the_practice_owner_to_review_yo")}</AccessHeading><PracticePicker /><div className="cq-a-actions"><button className="cq-a-secondary" onClick={refresh}>{t("access.copy.check_again")}</button><SignOutButton /></div></AccessShell>;

@@ -3,7 +3,7 @@ type Call = { name: string; input?: unknown };
 declare global { interface Window { __careiqLocaleAccount?: { load: () => void; resolveNext: () => void; snapshot: () => { loaded: boolean; active: number; maximumActive: number; writes: string[]; storedLocale: string | undefined } }; __careiqAuthFetch?: { set: (source: "signin" | "signup", status: "idle" | "fetching") => void; resolvePassword: () => void }; __careiqMockCalls: Call[]; __careiqLastActivation?: { organization: string; navigate?: (input: { session: { currentTask: null }; decorateUrl: (url: string) => string }) => void }; } }
 const scenario = new URLSearchParams(location.search).get("scenario") || "normal";
 let version = 0;
-let organization = "org_test";
+let organization: string | null = scenario === "no-memberships" ? null : "org_test";
 const listeners = new Set<() => void>();
 function useObserve() { useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, () => version); }
 function changed() { version++; listeners.forEach(callback => callback()); }
@@ -21,6 +21,7 @@ window.__careiqAuthFetch = {
   resolvePassword: () => { resolvePassword?.(); resolvePassword = undefined; },
 };
 const signIn = {
+  sso: async (input: Record<string, unknown>) => { call("providerSSO", { source: "signin", ...input }); return { error: null }; },
   id: "", status: "needs_identifier", identifier: "", supportedSecondFactors: [{ strategy: "totp" }, { strategy: "backup_code" }], firstFactorVerification: { strategy: "" },
   password: async (input: { emailAddress: string; password: string }) => {
     call("password", { email: input.emailAddress });
@@ -44,6 +45,7 @@ const signIn = {
 };
 if (scenario === "auth-restored-mfa") { signIn.id = "restored_sign_in_test"; signIn.identifier = "synthetic@example.invalid"; signIn.status = "needs_second_factor"; }
 const signUp = {
+  sso: async (input: Record<string, unknown>) => { call("providerSSO", { source: "signup", ...input }); return { error: null }; },
   id: "", status: "missing_requirements", emailAddress: "", requiredFields: ["email_address", "password"], optionalFields: ["first_name", "last_name"], unverifiedFields: ["email_address"],
   password: async (input: { emailAddress: string; password: string }) => { call("createAccount", { email: input.emailAddress }); signUp.id = "sign_up_test"; signUp.emailAddress = input.emailAddress; return { error: null }; },
   update: async (input: unknown) => { call("updateName", input); return { error: null }; },
@@ -51,6 +53,7 @@ const signUp = {
   finalize: async () => { call("signUpFinalize"); return { error: null }; },
   verifications: { sendEmailCode: async () => { call("sendVerificationCode"); return { error: null }; }, verifyEmailCode: async ({ code }: { code: string }) => { call("verifyEmail"); if (code !== "111111") return { error: { code: "form_code_incorrect" } }; signUp.unverifiedFields = []; signUp.status = "complete"; return { error: null }; } },
 };
+if (scenario === "auth-restored-signup") { signUp.id = "restored"; signUp.emailAddress = "synthetic@example.invalid"; }
 const email = { emailAddress: "owner@example.invalid", verification: { status: "verified" }, prepareVerification: ok, attemptVerification: ok };
 let localeAccountLoaded = !(scenario === "locale-account" && new URLSearchParams(location.search).get("account") === "late");
 const localeWrites: string[] = [];
@@ -78,14 +81,37 @@ if (scenario === "locale-account") window.__careiqLocaleAccount = {
   },
   snapshot: () => ({ loaded: localeAccountLoaded, active: activeLocaleWrites, maximumActive: maximumLocaleWrites, writes: [...localeWrites], storedLocale: typeof user.unsafeMetadata.careiqLocale === "string" ? user.unsafeMetadata.careiqLocale : undefined }),
 };
-const memberships = { data: [{ id: "member_test", role: "org:admin", organization: { id: "org_test", name: "Test practice" } }], isLoading: false, error: null, hasNextPage: false, fetchNext: () => {}, revalidate: ok };
+const memberships = { data: scenario === "no-memberships" ? [] : [{ id: "member_test", role: "org:admin", organization: { id: "org_test", name: "Test practice" } }], isLoading: false, error: null, hasNextPage: false, fetchNext: () => {}, revalidate: ok };
 const invitations = { data: [{ id: "invite_test", emailAddress: scenario === "wrong-invite-email" ? "teammate@example.invalid" : email.emailAddress, publicOrganizationData: { id: "org_team", name: "Invited team" }, accept: async () => { call("acceptInvitation"); } }], isLoading: false, error: null, hasNextPage: false, fetchNext: () => {}, revalidate: ok };
-export function useAuth() { useObserve(); return { isLoaded: true, isSignedIn: !["normal", "signin-error", "mfa", "unknown-account", "recovery-offline", "auth-noise", "auth-deferred", "auth-restored-mfa", "auth-loading", "auth-failed"].includes(scenario) || new URLSearchParams(location.search).get("component") !== "auth", getToken: token, userId: user.id, orgId: organization }; }
+export function useAuth() { useObserve(); return { isLoaded: true, isSignedIn: !["normal", "signin-error", "mfa", "unknown-account", "recovery-offline", "auth-noise", "auth-deferred", "auth-restored-mfa", "auth-restored-signup", "auth-loading", "auth-failed"].includes(scenario) || new URLSearchParams(location.search).get("component") !== "auth", getToken: token, userId: user.id, orgId: organization }; }
 export function useClerk() { return { signOut }; }
 export function useSignIn() { useObserve(); return { signIn, fetchStatus: signInFetchStatus }; }
 export function useSignUp() { useObserve(); return { signUp, fetchStatus: signUpFetchStatus }; }
 export function useUser() { useObserve(); return { user: localeAccountLoaded ? user : null, isLoaded: localeAccountLoaded }; }
-export function useSession() { useObserve(); return { isLoaded: true, session: { currentTask: null } }; }
+export function useSession() {
+  useObserve();
+  if (scenario.startsWith('pending-org')) {
+    return {
+      isLoaded: true,
+      session: {
+        id: 'pending',
+        currentTask: { key: 'choose-organization' },
+        user: {
+          ...user,
+          organizationMemberships: [],
+          getOrganizationInvitations: async (input: unknown) => {
+            call('pendingInvitations', input);
+            if (scenario === 'pending-org-error') {
+              throw new Error('private provider secret');
+            }
+            return { data: scenario === 'pending-org-invited' ? invitations.data : [] };
+          },
+        },
+      },
+    };
+  }
+  return { isLoaded: true, session: { currentTask: null } };
+}
 export function useOrganizationList() { useObserve(); return { isLoaded: true, setActive, userMemberships: memberships, userInvitations: invitations }; }
 export function UserButton() { return <button type="button">Test account</button>; }
 export function SignIn() { return <p>Provider completion fixture</p>; }

@@ -11,7 +11,7 @@ export const test = base.extend<{ harnessUrl: string }, { harnessServer: string 
     const output = await mkdtemp(resolve(tmpdir(), "careiq-web-browser-"));
     const bundle = resolve(output, "app.js");
     try {
-      await build({ entryPoints: [resolve(web, "tests/browser/fixtures/entry.tsx")], outfile: bundle, bundle: true, platform: "browser", jsx: "automatic", nodePaths: [resolve(web, "node_modules")], define: { "process.env.NODE_ENV": '"test"', "process.env.NEXT_PUBLIC_API_URL": "window.location.origin" }, alias: { "@clerk/nextjs": resolve(web, "tests/browser/fixtures/mock-clerk.tsx"), "next/link": resolve(web, "tests/browser/fixtures/mock-link.tsx"), "@": resolve(web, "src") }, logLevel: "silent" });
+      await build({ entryPoints: [resolve(web, "tests/browser/fixtures/entry.tsx")], outfile: bundle, bundle: true, platform: "browser", jsx: "automatic", nodePaths: [resolve(web, "node_modules")], define: { "process.env.NEXT_PUBLIC_CAREIQ_AUTH_PROVIDERS": '"google"', "process.env.NODE_ENV": '"test"', "process.env.NEXT_PUBLIC_API_URL": "window.location.origin" }, alias: { "@clerk/nextjs": resolve(web, "tests/browser/fixtures/mock-clerk.tsx"), "next/link": resolve(web, "tests/browser/fixtures/mock-link.tsx"), "@": resolve(web, "src") }, logLevel: "silent" });
       const js = await readFile(bundle);
       const styles = await Promise.all(["globals.css", "access.css"].map(name => readFile(resolve(web, "src/app", name), "utf8")));
       styles.push(await readFile(resolve(web, "../../packages/i18n/web.css"), "utf8"));

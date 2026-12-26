@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test("custom sign-in reports a safe failure and leaves the form retryable", async ({ page, harnessUrl }) => {
   await page.goto(`${harnessUrl}/?component=auth&scenario=signin-error`);
-  await page.getByLabel("Email address", { exact: true }).fill("synthetic@example.invalid");
+  await page.getByLabel("Work email", { exact: true }).fill("synthetic@example.invalid");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("The email or password is incorrect. Try again.");
@@ -27,7 +27,7 @@ test("custom sign-in reports a safe failure and leaves the form retryable", asyn
 });
 test("MFA failure cannot finalize; a deliberate recovery code can", async ({ page, harnessUrl }) => {
   await page.goto(`${harnessUrl}/?component=auth&scenario=mfa`);
-  await page.getByLabel("Email address", { exact: true }).fill("synthetic@example.invalid");
+  await page.getByLabel("Work email", { exact: true }).fill("synthetic@example.invalid");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "One more step" })).toBeVisible();
@@ -35,6 +35,9 @@ test("MFA failure cannot finalize; a deliberate recovery code can", async ({ pag
   await page.getByRole("button", { name: /Verify & continue/ }).click();
   await expect(page.getByRole("alert")).toContainText("incorrect");
   expect((await calls(page)).filter(call => call.name === "signInFinalize")).toHaveLength(0);
+  await page.getByRole("button", { name: "Use a recovery code", exact: true }).click();
+  await page.getByRole("button", { name: /Back to verification/ }).click();
+  await expect(page.getByText(/code from your authenticator app/)).toBeVisible();
   await page.getByRole("button", { name: "Use a recovery code", exact: true }).click();
   await page.getByLabel("Recovery code", { exact: true }).fill("synthetic-backup-code");
   await page.getByRole("button", { name: /Verify & continue/ }).click();
@@ -75,10 +78,14 @@ test("password reset checks confirmation and signs out other sessions only after
 });
 test("signup verifies email before it can finalize", async ({ page, harnessUrl }) => {
   await page.goto(`${harnessUrl}/?component=auth&mode=signup`);
-  await page.getByLabel("Full name (optional)").fill("Synthetic Owner");
+  await expect(page.getByLabel(/Full name/)).toHaveCount(0);
   await page.getByLabel("Work email", { exact: true }).fill("synthetic@example.invalid");
-  await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
-  await page.getByRole("button", { name: /Create account/ }).click();
+  const password = page.getByLabel("Create a password", { exact: true });
+  await password.fill("short");
+  await expect(page.getByText("At least 8 characters", { exact: true })).toBeVisible();
+  await password.fill("synthetic-password");
+  await expect(page.getByText("✓ At least 8 characters")).toBeVisible();
+  await page.getByRole("button", { name: /Continue to verification/ }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await page.getByLabel("Verification code", { exact: true }).fill("000000");
   await page.getByRole("button", { name: /Verify & continue/ }).click();
@@ -310,7 +317,7 @@ test("real Clerk preloaded auth state cannot make an unloaded sign-in proxy acti
 
 test("stationary sign-in hover remains enabled through passive provider fetch transitions", async ({ page, harnessUrl }) => {
   await page.goto(`${harnessUrl}/?component=auth&scenario=auth-noise`);
-  await page.getByLabel("Email address", { exact: true }).fill("synthetic@example.invalid");
+  await page.getByLabel("Work email", { exact: true }).fill("synthetic@example.invalid");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   const submit = page.getByRole("button", { name: "Sign in", exact: true });
   await submit.hover();
@@ -332,7 +339,7 @@ test("stationary sign-in hover remains enabled through passive provider fetch tr
 
 test("a deliberate pending sign-in locks once and prevents duplicate submissions", async ({ page, harnessUrl }) => {
   await page.goto(`${harnessUrl}/?component=auth&scenario=auth-deferred`);
-  await page.getByLabel("Email address", { exact: true }).fill("synthetic@example.invalid");
+  await page.getByLabel("Work email", { exact: true }).fill("synthetic@example.invalid");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
   await expect(page.getByRole("button", { name: "One moment", exact: false })).toBeDisabled();
@@ -361,3 +368,179 @@ test("SDK failure is retryable without mounting credentials in English and Spani
   await expect(page.getByRole("button", { name: "Intentar de nuevo", exact: true })).toBeEnabled();
   await expect(page.locator("input")).toHaveCount(0);
 });
+
+test('empty memberships show the signed-in identity, invitations and account switch', async ({
+  page,
+  harnessUrl,
+}) => {
+  const paths: string[] = [];
+  await page.route('**/api/v1/**', async (route) => {
+    paths.push(new URL(route.request().url()).pathname);
+    await json(route, { data: { ...access, orgId: null, practice: null, onboarding: 'required' } });
+  });
+  await page.goto(harnessUrl + '/?component=workspace&scenario=no-memberships');
+  await expect(page.getByRole('heading', { name: 'No practice linked' })).toBeVisible();
+  await expect(page.getByText('owner@example.invalid', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'View my invitations' }).click();
+  await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to your practices' }).click();
+  await page.getByRole('button', { name: 'Use a different account' }).click();
+  expect((await calls(page)).find((call) => call.name === 'signOut')?.input).toEqual({
+    redirectUrl: '/sign-in',
+  });
+  expect(paths).toEqual(['/api/v1/me']);
+  expect(
+    (await calls(page)).filter((call) => ['acceptInvitation', 'setActive'].includes(call.name)),
+  ).toHaveLength(0);
+});
+
+for (const scenario of ['pending-org', 'pending-org-invited', 'pending-org-error']) {
+  test(
+    'required organization choice stays provider-owned after checking invitations: ' + scenario,
+    async ({ page, harnessUrl }) => {
+      await page.goto(harnessUrl + '/?component=workspace&scenario=' + scenario);
+      const provider = page.getByText('Required organization task fixture');
+      await expect(page.getByRole('button', { name: 'Use a different account' })).toBeVisible();
+      await expect(provider).toHaveCount(0);
+      await page.getByRole('button', { name: 'View my invitations' }).click();
+      if (scenario === 'pending-org-invited') {
+        await expect(provider).toBeVisible();
+      } else {
+        if (scenario === 'pending-org-error') {
+          await expect(page.getByRole('alert')).toBeVisible();
+          await expect(page.getByRole('alert')).not.toContainText('secret');
+        } else {
+          await expect(page.getByText(/No pending invitations for this email/)).toBeVisible();
+        }
+        await expect(provider).toHaveCount(0);
+        await page.getByRole('button', { name: 'Set up a new practice' }).click();
+        await expect(provider).toBeVisible();
+      }
+      await page.getByRole('button', { name: '← Back', exact: true }).click();
+      await page.getByRole('button', { name: 'Use a different account' }).click();
+      expect((await calls(page)).find((call) => call.name === 'signOut')?.input).toEqual({
+        redirectUrl: '/sign-in?returnTo=%2F',
+      });
+      expect(
+        (await calls(page)).filter((call) => ['acceptInvitation', 'setActive'].includes(call.name)),
+      ).toHaveLength(0);
+    },
+  );
+}
+
+test('changing a signup address resets verification and clears the password', async ({
+  page,
+  harnessUrl,
+}) => {
+  await page.goto(harnessUrl + '/?component=auth&mode=signup&scenario=auth-restored-signup');
+  await page.getByRole('button', { name: /Use A Different Email/i }).click();
+  await expect(page.getByLabel('Work email', { exact: true })).toHaveValue(
+    'synthetic@example.invalid',
+  );
+  await expect(page.getByLabel('Create a password', { exact: true })).toHaveValue('');
+  expect((await calls(page)).filter((call) => call.name === 'resetSignup')).toHaveLength(1);
+  expect((await calls(page)).filter((call) => call.name === 'sendVerificationCode')).toHaveLength(
+    0,
+  );
+});
+
+test('a signed-in patient without a portal grant sees no paperwork or staff workspace', async ({
+  page,
+  harnessUrl,
+}) => {
+  const requests: { method: string; path: string }[] = [];
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push({ method: route.request().method(), path });
+    return json(route, {
+      data: path.endsWith('communication-preferences')
+        ? { profiles: [] }
+        : { items: [], hasMore: false, nextCursor: null },
+    });
+  });
+  const item = '11111111-1111-4111-8111-111111111111';
+  await page.goto(harnessUrl + '/?component=patient-paperwork&item=' + item);
+  await expect(
+    page.getByText('The practice must confirm your access before these choices are available.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.wf-paperwork-list article')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use a different account' }).click();
+  expect((await calls(page)).find((call) => call.name === 'signOut')?.input).toEqual({
+    redirectUrl: '/sign-in?returnTo=' + encodeURIComponent('/patient-paperwork?item=' + item),
+  });
+  await expect(page.getByRole('button', { name: 'Patients', exact: true })).toHaveCount(0);
+  expect(
+    requests.every(
+      (request) => request.method === 'GET' && request.path.startsWith('/api/v1/patient-paperwork'),
+    ),
+  ).toBe(true);
+});
+
+for (const mode of ['signin', 'signup']) {
+  test(
+    'paperwork ' + mode + ' uses patient language and preserves the requested copy',
+    async ({ page, harnessUrl }) => {
+      const destination = '/patient-paperwork?item=11111111-1111-4111-8111-111111111111';
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.goto(
+        harnessUrl +
+          '/?component=auth&mode=' +
+          mode +
+          '&returnTo=' +
+          encodeURIComponent(destination),
+      );
+      await expect(page.getByLabel('Email address', { exact: true })).toHaveAttribute(
+        'placeholder',
+        'you@example.com',
+      );
+      await expect(page.getByText(/where you received your paperwork link/)).toBeVisible();
+      await expect(page.getByRole('button', { name: /other ways/i })).toHaveCount(0);
+      await expect(
+        page.getByRole('link', {
+          name: mode === 'signup' ? 'Sign in' : 'Create an account',
+          exact: true,
+        }),
+      ).toHaveAttribute(
+        'href',
+        (mode === 'signup' ? '/sign-in' : '/sign-up') +
+          '?returnTo=' +
+          encodeURIComponent(destination),
+      );
+      await page.getByRole('button', { name: 'Help', exact: true }).click();
+      await expect(page.getByRole('dialog')).toContainText('paperwork link');
+      await page.keyboard.press('Escape');
+      await page.getByLabel('Interface language').selectOption('es');
+      await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeVisible();
+      await expect(
+        page.getByText(/enlace a tus formularios/).filter({ visible: true }),
+      ).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+      await page.getByRole('button', { name: 'Continuar con Google' }).click();
+      expect((await calls(page)).find((call) => call.name === 'providerSSO')?.input).toMatchObject({
+        source: mode,
+        redirectUrl: '/session-tasks?returnTo=' + encodeURIComponent(destination),
+      });
+    },
+  );
+}
+
+for (const mode of ['signin', 'signup']) {
+  test('Google opens the correct callback for ' + mode, async ({ page, harnessUrl }) => {
+    const url = harnessUrl + '/?component=auth&mode=' + mode + '&returnTo=%2Fjoin';
+    await page.goto(url);
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    const path = mode === 'signup' ? '/sign-up' : '/sign-in';
+    expect((await calls(page)).find(call => call.name === 'providerSSO')?.input).toMatchObject({
+      source: mode,
+      strategy: 'oauth_google',
+      redirectCallbackUrl: path + '?returnTo=%2Fjoin#/sso-callback',
+      redirectUrl: '/session-tasks?returnTo=%2Fjoin',
+    });
+    await page.goto(url + '#/sso-callback');
+    await page.reload();
+    const label = mode === 'signup' ? 'Provider signup fixture' : 'Provider completion fixture';
+    await expect(page.getByText(label)).toBeVisible();
+  });
+}

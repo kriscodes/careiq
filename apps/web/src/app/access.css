@@ -101,3 +101,277 @@
 
 .cq-a-account-action { width: 100%; }
 .cq-a-actions > .cq-a-account-action { flex: 1 1 auto; }
+
+/* Fonts are served by CareIQ; authentication makes no external font requests. */
+@font-face {
+  font-family: Caprasimo;
+  src: url('/brand/fonts/caprasimo.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nunito Sans';
+  src: url('/brand/fonts/nunito-sans.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+.cq-a-wordmark {
+  display: block;
+  width: 116px;
+  height: 40px;
+  background: url('/brand/little-hello/careiq-wordmark.png') center/contain no-repeat;
+}
+.cq-a-hello {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+.cq-a-companion {
+  display: block;
+  width: 64px;
+  height: 64px;
+  background: url('/brand/little-hello/little-hello-companion.png') center/contain no-repeat;
+}
+
+.cq-access[data-auth] {
+  font-family: 'Nunito Sans', system-ui, sans-serif;
+  color: #23313c;
+  color-scheme: only light;
+}
+.cq-access[data-auth] .cq-a-layout { min-height: 0; }
+.cq-access[data-auth] .cq-a-header { flex-wrap: wrap; }
+.cq-access[data-auth] .cq-a-header-actions { min-width: 0; }
+.cq-access[data-auth] h1,
+.cq-access[data-auth] .cq-a-lead { text-align: center; }
+.cq-access[data-auth] h1 {
+  font-family: Caprasimo, Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.5px;
+}
+.cq-access[data-auth] .cq-a-mark { display: none; }
+.cq-access[data-auth] .cq-a-primary {
+  background: #0067e8;
+  border-color: #0067e8;
+}
+.cq-access[data-auth] .cq-a-primary:hover:not(:disabled) { background: #0057c5; }
+.cq-access[data-auth] .cq-a-link { color: #0064d8; }
+.cq-access[data-auth] .cq-a-field { font-weight: 800; }
+.cq-access[data-auth] .cq-a-identity { background: #edf4ff; overflow-wrap: anywhere; }
+.cq-access[data-auth] .cq-a-under .cq-a-link { justify-content: center; }
+.cq-access[data-auth] :is(.cq-a-lead, .cq-a-field small, .cq-a-under) { color: #536473; }
+
+/* Keep authentication compact without changing setup or the application header. */
+.cq-access[data-auth] {
+  justify-content: center;
+  padding: 24px 16px;
+}
+.cq-access[data-auth] :is(.cq-a-header, .cq-a-layout, .cq-a-footer) {
+  margin-inline: auto;
+  width: min(100%, 480px);
+}
+.cq-access[data-auth] .cq-a-header {
+  padding: 12px 24px 0;
+  min-height: auto;
+  border: 1px solid #e1e7ef;
+  border-bottom: none;
+  border-radius: 18px 18px 0 0;
+}
+.cq-access[data-auth] .cq-a-wordmark {
+  width: 84px;
+  height: 32px;
+}
+.cq-access[data-auth] .cq-a-header-actions {
+  flex: 0 1 auto;
+  width: auto;
+  gap: 12px;
+}
+.cq-access[data-auth] .cq-a-header-help {
+  min-width: 44px;
+  justify-content: center;
+}
+.cq-access[data-auth] select.cq-language-select:not([multiple]):not([data-native-picker]) {
+  min-inline-size: 0;
+  font-size: 13px;
+  border-color: transparent;
+  padding-inline: 30px 6px;
+  gap: 2px;
+}
+.cq-access[data-auth] .cq-language-icon {
+  inset-inline-start: 6px;
+}
+.cq-access[data-auth] .cq-a-layout {
+  flex: none;
+  border: 1px solid #e1e7ef;
+  border-top: none;
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 8px 18px #0c223808;
+}
+.cq-access[data-auth] .cq-a-main {
+  padding: 6px 22px 18px;
+}
+.cq-access[data-auth] .cq-a-content {
+  max-width: 348px;
+}
+.cq-access[data-auth] .cq-a-footer {
+  padding: 14px 4px 0;
+  flex-wrap: wrap;
+}
+.cq-access[data-auth] .cq-a-hello {
+  margin-bottom: 10px;
+}
+.cq-access[data-auth] .cq-a-hello .cq-a-companion {
+  width: 44px;
+  height: 44px;
+}
+.cq-access[data-auth] h1 {
+  font-size: clamp(24px, 6.4vw, 28px);
+  text-wrap: balance;
+  margin-bottom: 8px;
+}
+.cq-access[data-auth] .cq-a-lead {
+  line-height: 1.45;
+  text-wrap: balance;
+  margin-bottom: 18px !important;
+}
+.cq-access[data-auth] .cq-a-field {
+  gap: 5px;
+  font-size: 14px;
+}
+.cq-access[data-auth] .cq-a-form fieldset {
+  gap: 14px;
+}
+.cq-access[data-auth] .cq-a-input {
+  font-size: 16px !important;
+  font-weight: 500;
+  padding-block: 10px;
+}
+.cq-access[data-auth] .cq-a-input:not(:focus),
+.cq-access[data-auth] .cq-a-social:not(:hover) {
+  border-color: #bac8d4;
+}
+.cq-access[data-auth] .cq-a-password button {
+  color: #0064d8;
+  font-size: 14px;
+  font-weight: 800;
+}
+.cq-access[data-auth] .cq-a-under {
+  margin-top: 7px !important;
+  font-size: 14px;
+}
+.cq-access[data-auth] .cq-a-link {
+  font-weight: 800;
+  font-size: 14px !important;
+}
+.cq-access[data-auth] .cq-a-primary {
+  font-weight: 800;
+  font-size: 15px !important;
+}
+.cq-access[data-auth] .cq-a-actions .cq-a-link {
+  justify-content: center;
+}
+.cq-access[data-auth] input[autocomplete='one-time-code'] {
+  text-align: center;
+  font-size: 22px !important;
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.cq-a-recover {
+  display: flex;
+  justify-content: flex-end;
+  margin: -5px 0 -14px;
+}
+.cq-a-field .cq-a-length-met {
+  color: #126846;
+  font-weight: 700;
+}
+.cq-a-identity {
+  text-align: center;
+  font-size: 14px;
+}
+.cq-a-identity strong {
+  display: block;
+  font-size: 16px;
+}
+.cq-a-account-options {
+  gap: 5px;
+  text-align: center;
+}
+@media (max-width: 500px) {
+  .cq-access[data-auth] {
+    padding: 8px 0 16px;
+    justify-content: flex-start;
+  }
+  .cq-access[data-auth] :is(.cq-a-header, .cq-a-layout, .cq-a-footer) {
+    border: none;
+    box-shadow: none;
+  }
+  .cq-access[data-auth] .cq-a-header,
+  .cq-access[data-auth] .cq-a-footer {
+    padding-inline: 16px;
+    gap: 6px;
+  }
+  .cq-access[data-auth] .cq-a-header-actions {
+    gap: 4px;
+  }
+  .cq-access[data-auth] .cq-a-wordmark {
+    width: 76px;
+  }
+}
+.cq-a-providers {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.cq-a-social {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #79838d;
+  border-radius: 8px;
+  background: #fff;
+  color: #202124;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+}
+.cq-a-social:hover:not(:disabled) {
+  background: #f4f8ff;
+  border-color: #0067e8;
+}
+.cq-a-social-icon {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  background: center/contain no-repeat;
+}
+.cq-a-social-google {
+  background-image: url('/brand/providers/google-g.png');
+}
+.cq-a-social-microsoft {
+  background-image: url('/brand/providers/microsoft-symbol.svg');
+}
+.cq-a-social-apple {
+  background-image: url('/brand/providers/apple-mark-black.svg');
+}
+.cq-a-divider {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 13px;
+  color: #536473;
+  text-align: center;
+}
+.cq-a-divider::before,
+.cq-a-divider::after {
+  content: '';
+  height: 1px;
+  background: #dce4ec;
+  flex: 1;
+}

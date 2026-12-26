@@ -8,5 +8,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   if (query.__clerk_ticket) return <AuthScreen invitation invitationComplete={query.__clerk_status === "complete"} />;
   const initialView: AccessView = query.invitations === "1" ? "invitations" : query.manage === "invite" ? "invite" : query.manage === "owneraccess" ? "owneraccess" : "entry";
   const interviewMode = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_INTERVIEW_MODE !== "false";
-  return <PracticeWorkspace interviewMode={interviewMode} initialView={initialView} />;
+  return <PracticeWorkspace interviewMode={interviewMode} initialView={initialView} returnTo={initialView === "invitations" ? "/?invitations=1" : undefined} />;
 }

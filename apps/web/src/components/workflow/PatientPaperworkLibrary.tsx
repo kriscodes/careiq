@@ -6,6 +6,7 @@ import { LanguageSelector } from "@/i18n/LanguageSelector";
 import { apiRequestUrl } from "@/lib/web-config";
 import { ApiError } from "@/lib/api/client";
 import { PatientCommunicationChoices } from "./PatientCommunicationChoices";
+import { SignOutButton } from "../access/SignOutButton";
 import { PatientAccountCode } from "./PatientAccountCode";
 import "./workflow.css";
 type PaperworkCopy = { id: string; documentVersionId: string; title: string; versionNumber: number; signed: boolean; completedAt: string; releaseState: string };
@@ -14,6 +15,7 @@ const copyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 export function PatientPaperworkLibrary() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth(); const { t, locale, direction, uiError, formatDate } = useI18n(); const es = locale === "es";
   const [items, setItems] = useState<PaperworkCopy[]>([]); const [nextCursor, setNextCursor] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [fileUrl, setFileUrl] = useState(""); const [busy, setBusy] = useState(""); const [reload, setReload] = useState(0);
+  const [editingChoices, setEditingChoices] = useState(false);
   const [requestedCopyId, setRequestedCopyId] = useState<string | null>(null); const [invalidCopyLink, setInvalidCopyLink] = useState(false); const [requestedCopyError, setRequestedCopyError] = useState(""); const [openedCopyId, setOpenedCopyId] = useState("");
   const lifetime = useRef<AbortController | null>(null); const urls = useRef<string[]>([]); const generation = useRef(0); const lock = useRef(false);
   const request = useCallback(async (path: string, signal?: AbortSignal) => { const token = await getToken({ skipCache: true }); if (!token) throw new ApiError(401, "SESSION_EXPIRED", "SESSION_EXPIRED"); const response = await fetch(apiRequestUrl(process.env.NEXT_PUBLIC_API_URL, `/api/v1/patient-paperwork${path}`), { signal, headers: { Authorization: `Bearer ${token}` }, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" }); if (!response.ok) throw new ApiError(response.status, "PAPERWORK_UNAVAILABLE", "PAPERWORK_UNAVAILABLE"); return response; }, [getToken]);
@@ -48,13 +50,17 @@ export function PatientPaperworkLibrary() {
     {invalidCopyLink && <p className="wf-notice wf-error" role="alert">{es ? "El enlace a la copia no es válido. Solicite ayuda al consultorio." : "This copy link is invalid. Contact the practice for help."}</p>}
     {isLoaded && isSignedIn && <>
       <PatientAccountCode key={userId} />
-      <PatientCommunicationChoices key={`communication-${userId}`} />
+      <PatientCommunicationChoices onEditing={setEditingChoices} key={`communication-${userId}`} />
       {requestedCopyId && <section className="wf-paperwork-card" aria-label={es ? "Copia de este aviso" : "Copy from this notice"}><div><h2>{es ? "Copia de este aviso" : "Copy from this notice"}</h2><p>{es ? "Abra la versión exacta indicada en el aviso. Se comprobará su acceso actual antes de mostrarla." : "Open the exact version referenced by this notice. Your current access will be checked before it is shown."}</p>{requestedCopyError && <p role="alert" className="wf-notice wf-error">{requestedCopyError}</p>}</div><button className="wf-button wf-primary" disabled={!!busy || loading} onClick={() => void open(requestedCopyId, true)}>{busy === requestedCopyId ? t("workflow.studio.loading") : es ? "Abrir copia solicitada" : "Open requested copy"}</button></section>}
     </>}
     {!isLoaded || loading ? <p role="status">{t("workflow.studio.loading")}</p> : !isSignedIn ? <div className="wf-notice"><p>{t("workflow.studio.librarySignIn")}</p><a className="wf-button wf-primary" href={`/sign-in?returnTo=${encodeURIComponent(returnPath)}`}>{t("workflow.studio.signIn")}</a></div> : <>
       {error && <div className="wf-notice wf-error" role="alert">{error}<button className="wf-link" onClick={() => setReload(value => value + 1)}>{t("workflow.text.refreshRecords")}</button></div>}
       {fileUrl && <div className="wf-paperwork-copy"><a className="wf-button wf-primary" href={fileUrl} target="_blank" rel="noreferrer">{openedCopyId === requestedCopyId ? es ? "Ver copia solicitada" : "View requested copy" : t("workflow.studio.openCopy")}</a></div>}
-      {!items.length && !error && <div className="wf-notice"><p>{t("workflow.studio.libraryEmpty")}</p><p>{t("workflow.studio.libraryAccess")}</p></div>}
+      {!items.length && !error && <div className="wf-notice"><p>{t("workflow.studio.libraryEmpty")}</p><p>{t("workflow.studio.libraryAccess")}</p>
+        {!busy && !editingChoices && <SignOutButton className="wf-link" redirectUrl={"/sign-in?returnTo=" + encodeURIComponent(returnPath)}>
+          {t("access.auth.switchAccount")}
+        </SignOutButton>}
+      </div>}
       <div className="wf-paperwork-list">{items.map(item => <article className="wf-paperwork-card" key={item.id}><div><h2>{item.title}</h2><p>{t("workflow.studio.version")} {item.versionNumber} · {item.signed ? t("workflow.studio.signedCopy") : t("workflow.studio.completedCopy")} · {formatDate(item.completedAt)}</p>{item.releaseState !== "released" && <p>{t("workflow.studio.copyUnavailable")}</p>}</div><button className="wf-button" disabled={!!busy || item.releaseState !== "released"} onClick={() => void open(item.id)}>{t(busy === item.id ? "workflow.studio.loading" : "workflow.studio.openCopy")}</button></article>)}</div>
       {nextCursor && <button className="wf-button" disabled={!!busy} onClick={() => void more()}>{t("workflow.studio.moreCopies")}</button>}
     </>}
