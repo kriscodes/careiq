@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createElement } from 'react';
+import { createElement, type SetStateAction } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RequestCards } from '../src/components/workflow/workspace/RequestCards';
 import {
   ReadinessStrip,
   WorkflowMoreButton,
 } from '../src/components/workflow/workspace/WorkspaceParts';
+import { BookingFields } from '../src/components/workflow/workspace/forms/BookingFields';
+import { toggleId } from '../src/components/workflow/workspace/forms/FormField';
+import { TemplateFields } from '../src/components/workflow/workspace/forms/TemplateFields';
 import { WorkflowForm } from '../src/components/workflow/workspace/forms/WorkflowForm';
+import { initialValues } from '../src/components/workflow/workspace/forms/initial-values';
 import type { OpenModal } from '../src/components/workflow/workspace/workspace-model';
-import type { WorkflowRequest, WorkflowSnapshot } from '../src/lib/api/workflow';
+import type { TemplateField, WorkflowRequest, WorkflowSnapshot } from '../src/lib/api/workflow';
 import {
   adapter,
   insuranceCard,
@@ -91,12 +95,15 @@ test('availability cannot be checked before a provider is chosen', () => {
 
 test('checking times for an existing visit ignores the time that visit already holds', () => {
   const requested: string[] = [];
+  const modal: OpenModal = { kind: 'booking', appointment: visit };
   press(
-    WorkflowForm,
+    BookingFields,
     {
-      modal: { kind: 'booking', appointment: visit },
+      modal,
       snapshot: snapshot(),
-      date: '2026-10-16',
+      values: initialValues(modal, snapshot(), '2026-10-16'),
+      set() {},
+      onError() {},
       adapter: {
         ...adapter,
         detail: <T>(resource: string) => {
@@ -104,9 +111,6 @@ test('checking times for an existing visit ignores the time that visit already h
           return Promise.resolve({ slots: [] } as T);
         },
       },
-      onSubmit: async () => {},
-      onBusyChange() {},
-      onClose() {},
     },
     'Check Available Times',
   );
@@ -115,6 +119,35 @@ test('checking times for an existing visit ignores the time that visit already h
   assert.equal(query.get('providerId'), 'provider-1');
   assert.equal(query.get('date'), '2026-10-16');
   assert.equal(query.get('durationMinutes'), '45');
+});
+
+test('building a template adds, and removes, one field at a time', () => {
+  let fields: TemplateField[] = [{ key: 'first', label: 'First', type: 'text' }];
+  const modal: OpenModal = { kind: 'template' };
+  const props = () => ({
+    modal,
+    snapshot: snapshot(),
+    values: initialValues(modal, snapshot(), '2026-10-16'),
+    set() {},
+    fields,
+    onFields: (update: SetStateAction<TemplateField[]>) => {
+      fields = typeof update === 'function' ? update(fields) : update;
+    },
+  });
+  press(TemplateFields, props(), '＋ Add Field');
+  assert.equal(fields.length, 2);
+  assert.deepEqual({ ...fields[1], key: '' }, { key: '', label: '', type: 'text', required: true });
+  assert.notEqual(fields[1].key, 'first');
+  fields = fields.slice(0, 1);
+  press(TemplateFields, props(), 'Remove Field');
+  assert.deepEqual(fields, []);
+});
+
+test('ticking a requirement adds it once and unticking removes only that one', () => {
+  assert.equal(toggleId('', 'a', true), 'a');
+  assert.equal(toggleId('a', 'b', true), 'a,b');
+  assert.equal(toggleId('a,b', 'a', false), 'b');
+  assert.equal(toggleId('b', 'b', false), '');
 });
 
 test('an upload names the document it will replace', () => {
