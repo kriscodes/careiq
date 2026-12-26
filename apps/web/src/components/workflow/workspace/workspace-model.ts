@@ -4,6 +4,7 @@ import type {
   WorkflowAppointment,
   WorkflowDocument,
   WorkflowPatient,
+  WorkflowRecord,
   WorkflowRequest,
   WorkflowSnapshot,
   WorkflowTemplate,
@@ -97,3 +98,46 @@ export function localInput(value: string, zone: string) {
   const get = (key: string) => parts.find((p) => p.type === key)?.value;
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
+
+export type PermissionCheck = (action: string, record?: WorkflowRecord) => boolean;
+
+export type RequirementContext = { appointment: WorkflowAppointment; requirement: Requirement };
+
+/** Find the document linked to a requirement, and the exact version staff should act on. */
+export function requirementDocument(
+  context: RequirementContext,
+  snapshotDocuments: WorkflowDocument[],
+  preview = false,
+) {
+  const req = context.requirement;
+  const evidence = req.progressState === 'satisfied' ? req.selectedEvidence : null;
+  const versionId =
+    evidence?.documentVersionId ??
+    req.candidateVersionId ??
+    req.evidenceVersionId ??
+    req.documentVersionId;
+  const id = evidence?.documentId ?? (evidence ? undefined : req.candidateDocumentId);
+  const documents = snapshotDocuments.filter(
+    (doc) =>
+      doc.patientId === context.appointment.patientId && doc.documentTypeId === req.documentTypeId,
+  );
+  const document = id
+    ? documents.find((doc) => doc.id === id)
+    : versionId
+      ? documents.find((doc) => docVersion(doc, versionId))
+      : preview && documents.length === 1
+        ? documents[0]
+        : undefined;
+  return {
+    document,
+    documentId: id ?? document?.id,
+    versionId: versionId ?? (preview && document ? docVersion(document)?.id : undefined),
+  };
+}
+
+export const hasRequirementActions = (can: PermissionCheck, requirement: Requirement) =>
+  can('documentsRead') ||
+  can('document.upload') ||
+  can('request.send') ||
+  can('requirement.waive', requirement) ||
+  can('document.review');
