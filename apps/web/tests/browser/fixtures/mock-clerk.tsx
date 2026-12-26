@@ -31,7 +31,9 @@ declare global {
 }
 const scenario = new URLSearchParams(location.search).get('scenario') || 'normal';
 let version = 0;
-let organization: string | null = scenario === 'no-active-organization' ? null : 'org_test';
+let organization: string | null = ['no-active-organization', 'no-memberships'].includes(scenario)
+  ? null
+  : 'org_test';
 const listeners = new Set<() => void>();
 function useObserve() {
   useSyncExternalStore(
@@ -394,27 +396,26 @@ const loadedMemberships = [
   },
 ];
 const memberships = {
-  data:
-    scenario === 'memberships-loading'
-      ? []
-      : scenario === 'memberships-paged'
+  data: ['memberships-loading', 'no-memberships'].includes(scenario)
+    ? []
+    : scenario === 'memberships-paged'
+      ? [
+          {
+            id: 'member_other',
+            role: membershipRole,
+            organization: { id: 'org_other', name: 'Another practice' },
+          },
+        ]
+      : scenario === 'navigation-two-practices'
         ? [
+            ...loadedMemberships,
             {
               id: 'member_other',
               role: membershipRole,
               organization: { id: 'org_other', name: 'Another practice' },
             },
           ]
-        : scenario === 'navigation-two-practices'
-          ? [
-              ...loadedMemberships,
-              {
-                id: 'member_other',
-                role: membershipRole,
-                organization: { id: 'org_other', name: 'Another practice' },
-              },
-            ]
-          : loadedMemberships,
+        : loadedMemberships,
   isLoading: scenario === 'memberships-loading',
   error: null,
   hasNextPage: scenario === 'memberships-paged',
@@ -495,6 +496,26 @@ export function useUser() {
 }
 export function useSession() {
   useObserve();
+  if (scenario.startsWith('pending-org')) {
+    return {
+      isLoaded: true,
+      session: {
+        id: 'pending',
+        currentTask: { key: 'choose-organization' },
+        user: {
+          ...user,
+          organizationMemberships: [],
+          getOrganizationInvitations: async (input: unknown) => {
+            call('pendingInvitations', input);
+            if (scenario === 'pending-org-error') {
+              throw new Error('private provider secret');
+            }
+            return { data: scenario === 'pending-org-invited' ? invitations.data : [] };
+          },
+        },
+      },
+    };
+  }
   return { isLoaded: true, session: { currentTask: null } };
 }
 export function useOrganizationList() {

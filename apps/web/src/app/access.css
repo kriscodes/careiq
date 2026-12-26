@@ -691,17 +691,6 @@
   }
 }
 
-.cq-a-field-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.cq-a-field-head .cq-a-link {
-  margin-top: -8px;
-  margin-bottom: -8px;
-}
-
 .cq-a-account-action {
   width: 100%;
 }
@@ -759,25 +748,8 @@ body:has(.cq-access) {
   height: 64px;
   background: url('/brand/little-hello/little-hello-companion.png') center/contain no-repeat;
 }
-.cq-a-other {
-  display: flex;
-  justify-content: center;
-  margin: 16px auto 0;
-  text-align: center;
-}
-.cq-a-other > span {
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1;
-}
 .cq-a-under .cq-a-link {
   padding-inline-start: 3px;
-}
-.cq-a-field-head {
-  flex-wrap: wrap;
-}
-.cq-a-field-head .cq-a-link {
-  font-size: 12px !important;
 }
 .cq-a-code {
   direction: ltr;
@@ -955,10 +927,170 @@ body:has(.cq-access) {
   }
 }
 
+/* Keep authentication compact without changing setup or the application header. */
+.cq-access[data-auth] {
+  justify-content: center;
+  padding: 24px 16px;
+}
+.cq-access[data-auth] :is(.cq-a-header, .cq-a-layout, .cq-a-footer) {
+  margin-inline: auto;
+  width: min(100%, 480px);
+}
+.cq-access[data-auth] .cq-a-header {
+  padding: 12px 24px 0;
+  min-height: auto;
+  border: 1px solid #e1e7ef;
+  border-bottom: none;
+  border-radius: 18px 18px 0 0;
+}
+.cq-access[data-auth] .cq-a-wordmark {
+  width: 84px;
+  height: 32px;
+}
+.cq-access[data-auth] .cq-a-header-actions {
+  flex: 0 1 auto;
+  width: auto;
+  gap: 12px;
+}
+.cq-access[data-auth] .cq-a-header-help {
+  min-width: 44px;
+  justify-content: center;
+}
+.cq-access[data-auth] select.cq-language-select:not([multiple]):not([data-native-picker]) {
+  min-inline-size: 0;
+  font-size: 13px;
+  border-color: transparent;
+  padding-inline: 30px 6px;
+  gap: 2px;
+}
+.cq-access[data-auth] .cq-language-icon {
+  inset-inline-start: 6px;
+}
+.cq-access[data-auth] .cq-a-layout {
+  flex: none;
+  border: 1px solid #e1e7ef;
+  border-top: none;
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 8px 18px #0c223808;
+}
+.cq-access[data-auth] .cq-a-main {
+  padding: 6px 22px 18px;
+}
+.cq-access[data-auth] .cq-a-content {
+  max-width: 348px;
+}
+.cq-access[data-auth] .cq-a-footer {
+  padding: 14px 4px 0;
+  flex-wrap: wrap;
+}
+.cq-access[data-auth] .cq-a-hello:has(~ .cq-a-loading-panel) {
+  display: none;
+}
+.cq-access[data-auth] .cq-a-hello {
+  margin-bottom: 10px;
+}
+.cq-access[data-auth] .cq-a-hello .cq-a-companion {
+  width: 44px;
+  height: 44px;
+}
+.cq-access[data-auth] h1 {
+  font-size: clamp(24px, 6.4vw, 28px);
+  text-wrap: balance;
+  margin-bottom: 8px;
+}
+.cq-access[data-auth] .cq-a-lead {
+  line-height: 1.45;
+  text-wrap: balance;
+  margin-bottom: 18px !important;
+}
+.cq-access[data-auth] .cq-a-field {
+  gap: 5px;
+  font-size: 14px;
+}
+.cq-access[data-auth] .cq-a-form fieldset {
+  gap: 14px;
+}
+.cq-access[data-auth] .cq-a-input {
+  font-size: 16px !important;
+  font-weight: 500;
+  padding-block: 10px;
+}
+.cq-access[data-auth] .cq-a-input:not(:focus),
+.cq-access[data-auth] .cq-a-social:not(:hover) {
+  border-color: #bac8d4;
+}
+.cq-access[data-auth] .cq-a-password button {
+  color: #0064d8;
+  font-size: 14px;
+  font-weight: 800;
+}
+.cq-access[data-auth] .cq-a-under {
+  margin-top: 7px !important;
+  font-size: 14px;
+}
+.cq-access[data-auth] .cq-a-link {
+  font-weight: 800;
+  font-size: 14px !important;
+}
+.cq-access[data-auth] .cq-a-primary {
+  font-weight: 800;
+  font-size: 15px !important;
+}
+.cq-access[data-auth] .cq-a-actions .cq-a-link {
+  justify-content: center;
+}
+.cq-access[data-auth] input[autocomplete='one-time-code'] {
+  text-align: center;
+  font-size: 22px !important;
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.cq-a-recover {
+  display: flex;
+  justify-content: flex-end;
+  margin: -5px 0 -14px;
+}
+.cq-a-field .cq-a-length-met {
+  color: #126846;
+  font-weight: 700;
+}
+.cq-a-identity {
+  text-align: center;
+  font-size: 14px;
+}
+.cq-a-identity strong {
+  display: block;
+  font-size: 16px;
+}
+.cq-a-account-options {
+  gap: 5px;
+  text-align: center;
+}
+@media (max-width: 500px) {
+  .cq-access[data-auth] {
+    padding: 8px 0 16px;
+    justify-content: flex-start;
+  }
+  .cq-access[data-auth] :is(.cq-a-header, .cq-a-layout, .cq-a-footer) {
+    border: none;
+    box-shadow: none;
+  }
+  .cq-access[data-auth] .cq-a-header,
+  .cq-access[data-auth] .cq-a-footer {
+    padding-inline: 16px;
+    gap: 6px;
+  }
+  .cq-access[data-auth] .cq-a-header-actions {
+    gap: 4px;
+  }
+  .cq-access[data-auth] .cq-a-wordmark {
+    width: 76px;
+  }
+}
 .cq-a-providers {
   display: grid;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 12px;
 }
 .cq-a-social {
   display: flex;
@@ -972,9 +1104,8 @@ body:has(.cq-access) {
   border-radius: 8px;
   background: #fff;
   color: #202124;
-  font-family: Arial, system-ui, sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 500;
+  font-size: 15px !important;
+  font-weight: 800 !important;
 }
 .cq-a-social:hover:not(:disabled) {
   background: #f4f8ff;
@@ -1000,8 +1131,7 @@ body:has(.cq-access) {
   display: flex;
   align-items: center;
   gap: 13px;
-  margin-top: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: #536473;
   text-align: center;
 }

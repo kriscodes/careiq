@@ -24,5 +24,11 @@ export default async function Home({
           : 'entry';
   const interviewMode =
     process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_INTERVIEW_MODE !== 'false';
-  return <PracticeWorkspace interviewMode={interviewMode} initialView={initialView} />;
+  return (
+    <PracticeWorkspace
+      interviewMode={interviewMode}
+      initialView={initialView}
+      returnTo={initialView === 'invitations' ? '/?invitations=1' : undefined}
+    />
+  );
 }

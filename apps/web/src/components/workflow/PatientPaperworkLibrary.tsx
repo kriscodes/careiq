@@ -12,6 +12,7 @@ import { apiRequestUrl } from '@/lib/web-config';
 import { ApiError } from '@/lib/api/client';
 import { PatientCommunicationChoices } from './PatientCommunicationChoices';
 import { PatientAccountCode } from './PatientAccountCode';
+import { SignOutButton } from '../access/SignOutButton';
 import { PersonalAccountSettings } from '../access/PersonalAccountSettings';
 import './workflow.css';
 type PaperworkCopy = {
@@ -106,6 +107,7 @@ export function PatientPaperworkLibrary() {
         }}
         renderFrame={isLoaded && isSignedIn ? frame('Paperwork') : undefined}
         onChoicesState={setChoices}
+        canSwitchAccount={!choices.dirty && !choices.busy}
       />
     );
   return (
@@ -153,7 +155,9 @@ function PatientPaperworkLibraryContent({
   onPersonalAccount,
   renderFrame,
   onChoicesState,
+  canSwitchAccount,
 }: {
+  canSwitchAccount: boolean;
   onPersonalAccount: () => void;
   renderFrame?: ApplicationPageFrame;
   onChoicesState: (state: { dirty: boolean; busy: boolean }) => void;
@@ -445,6 +449,14 @@ function PatientPaperworkLibraryContent({
             <div className="wf-notice">
               <p>{t('workflow.studio.libraryEmpty')}</p>
               <p>{t('workflow.studio.libraryAccess')}</p>
+              {canSwitchAccount && !busy && (
+                <SignOutButton
+                  className="wf-link"
+                  redirectUrl={'/sign-in?returnTo=' + encodeURIComponent(returnPath)}
+                >
+                  {t('access.auth.switchAccount')}
+                </SignOutButton>
+              )}
             </div>
           )}
           <div className="wf-paperwork-list">
