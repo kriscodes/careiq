@@ -58,3 +58,11 @@ __pycache__/
 # Build-specific public commit identity; regenerated before frontend builds.
 apps/web/public/.well-known/careiq-release.json
 apps/marketing/public/.well-known/careiq-release.json
+
+# Local tooling and working records
+.agents/
+.claude/
+.codex/
+.openai/
+docs/verification/
+docs/reviews/
