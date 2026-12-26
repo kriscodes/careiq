@@ -13,7 +13,7 @@ import type {
 } from '@/lib/api/communications';
 import type { WorkflowSnapshot } from '@/lib/api/workflow';
 import { patientName } from '@/lib/api/workflow';
-import { InterviewModal } from '../InterviewModal';
+import { Modal } from '../Modal';
 import { communicationText } from './communication-i18n';
 import { DeliveryBadge } from './CommunicationsWorkspace';
 import './communications.css';
@@ -450,7 +450,7 @@ export function NotificationInbox({
         </section>
       )}
       {selectedId && (
-        <InterviewModal
+        <Modal
           title={detail ? title(detail) : tr('notificationDetails')}
           description={tr('resolvedHint')}
           onClose={() => {
@@ -518,7 +518,7 @@ export function NotificationInbox({
               <p role="alert">{tr('loadError')}</p>
             )}
           </div>
-        </InterviewModal>
+        </Modal>
       )}
     </div>
   );

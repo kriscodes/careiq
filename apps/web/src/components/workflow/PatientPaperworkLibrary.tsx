@@ -4,7 +4,7 @@ import { AccessLoading } from '@/components/access/AccessLoading';
 import { UserButton, useAuth, useUser } from '@clerk/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApplicationFrame } from './ApplicationFrame';
-import { InterviewIcon } from '../InterviewIcon';
+import { Icon } from '../Icon';
 import type { ApplicationPageFrame } from '@/lib/application-navigation';
 import { useI18n } from '@/i18n/provider';
 import { LanguageSelector } from '@/i18n/LanguageSelector';
@@ -51,12 +51,12 @@ export function PatientPaperworkLibrary() {
             {
               id: 'Paperwork',
               label: t('workflow.studio.library'),
-              icon: <InterviewIcon name="workflow" />,
+              icon: <Icon name="workflow" />,
             },
             {
               id: 'Account',
               label: t('access.home.personalAccount'),
-              icon: <InterviewIcon name="users" />,
+              icon: <Icon name="users" />,
             },
           ]}
           activeItem={destination}

@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import type { useI18n } from '@/i18n/provider';
 type Translate = ReturnType<typeof useI18n>['t'];
-import { InterviewIcon, type InterviewIconName } from '@/components/InterviewIcon';
+import { Icon, type IconName } from '@/components/Icon';
 import type { ApplicationFrameItem } from '@/components/workflow/ApplicationFrame';
 import type { WorkspaceView } from './api/practice';
 import { communicationText } from '@/components/workflow/communication-i18n';
@@ -32,8 +32,8 @@ export const WORKSPACE_DESTINATIONS: readonly WorkspaceView[] = [
 export function isWorkspaceDestination(value: string): value is WorkspaceView {
   return (WORKSPACE_DESTINATIONS as readonly string[]).includes(value);
 }
-const icon = (name: InterviewIconName) => createElement(InterviewIcon, { name });
-const icons: Record<string, InterviewIconName> = {
+const icon = (name: IconName) => createElement(Icon, { name });
+const icons: Record<string, IconName> = {
   Home: 'home',
   Today: 'clock',
   Schedule: 'calendar',

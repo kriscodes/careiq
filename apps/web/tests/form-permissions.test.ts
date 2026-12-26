@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BookingForm, PatientForm } from '../src/components/InterviewForms';
+import { BookingForm, PatientForm } from '../src/components/PatientForms';
 import { createSubmissionAttempt } from '../src/lib/submission-attempt';
 
 const noAction = () => {};

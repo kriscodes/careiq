@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '@/i18n/provider';
-import { InterviewIcon } from '@/components/InterviewIcon';
+import { Icon } from '@/components/Icon';
 import { patientName, type WorkflowAppointment, type WorkflowSnapshot } from '@/lib/api/workflow';
 import { workflowDate, workflowReadiness, workflowStatus } from './workflow-i18n';
 import {
@@ -214,7 +214,7 @@ export function TodayOperations({
                         </span>
                       </span>
                     </span>
-                    <InterviewIcon name="chevron-right" />
+                    <Icon name="chevron-right" />
                   </button>
                   {next && canUpdate(visit) && (
                     <button
@@ -243,7 +243,7 @@ export function TodayOperations({
             <section className="wf-today-blocker">
               <div className="wf-section-head">
                 <h3>{t('workflow.today.beforeVisit')}</h3>
-                <InterviewIcon name="file" />
+                <Icon name="file" />
               </div>
               <strong>{label(attention[0])}</strong>
               <p>
@@ -252,7 +252,7 @@ export function TodayOperations({
               </p>
               <button type="button" className="wf-link" onClick={() => onSelect(attention[0])}>
                 {t('workflow.today.reviewPaperwork')}
-                <InterviewIcon name="arrow" />
+                <Icon name="arrow" />
               </button>
             </section>
           )}

@@ -5,7 +5,7 @@ import { localizeNotice } from '@/i18n/notice';
 import { useRef, useState, type FormEvent } from 'react';
 import { concurrencyOf, type WorkflowAdapter, type WorkflowSnapshot } from '@/lib/api/workflow';
 import { useI18n } from '@/i18n/provider';
-import { InterviewModal } from '../InterviewModal';
+import { Modal } from '../Modal';
 
 type Kind = 'provider' | 'document-type' | 'visit-type' | 'availability' | 'assignment' | 'rules';
 export function WorkflowSetup({
@@ -184,7 +184,7 @@ export function WorkflowSetup({
         <span>{t('workflow.count.documentTypes', { count: snapshot.documentTypes.length })}</span>
       </div>
       {kind && (
-        <InterviewModal
+        <Modal
           title={names[kind]}
           description={
             kind === 'rules'
@@ -401,7 +401,7 @@ export function WorkflowSetup({
               </button>
             </footer>
           </form>
-        </InterviewModal>
+        </Modal>
       )}
     </section>
   );

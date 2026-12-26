@@ -22,11 +22,11 @@ export default async function Home({
         : query.manage === 'owneraccess'
           ? 'owneraccess'
           : 'entry';
-  const interviewMode =
-    process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_INTERVIEW_MODE !== 'false';
+  const showDeveloperNotes =
+    process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEVELOPER_NOTES !== 'false';
   return (
     <PracticeWorkspace
-      interviewMode={interviewMode}
+      showDeveloperNotes={showDeveloperNotes}
       initialView={initialView}
       returnTo={initialView === 'invitations' ? '/?invitations=1' : undefined}
     />

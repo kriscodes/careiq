@@ -6,7 +6,7 @@ This document provides a high-level view of the CareIQ platform architecture.
 
 Detailed architectural decisions and their rationale are recorded separately in the Architecture Decision Records under [`docs/decisions`](./decisions).
 
-For the implemented request path, source references, and explicit remaining work, read the [interview architecture notes](interview-architecture.md). The [v0.1 design specification](design/interview-v0.1.md) defines the staff interface and the separate reviewer explanation layer.
+For the implemented request path, source references, and explicit remaining work, read the [architecture walkthrough](architecture-walkthrough.md). The [v0.1 design specification](design/v0.1.md) defines the staff interface and the separate developer notes.
 
 ## Architectural Goals
 
