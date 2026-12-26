@@ -68,7 +68,7 @@ export function permitsView(
   }
 }
 
-export type Values = Record<string, string>;
+export type FormValues = Record<string, string>;
 
 export const docVersion = (document: WorkflowDocument, versionId?: string) =>
   versionId

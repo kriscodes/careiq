@@ -10,7 +10,6 @@ import type { CommunicationsAdapter } from '@/lib/api/communications';
 import type { WorkspaceView } from '@/lib/api/practice';
 import {
   type Requirement,
-  type TemplateField,
   type WorkflowActivity,
   type WorkflowAdapter,
   type WorkflowAppointment,
@@ -35,7 +34,6 @@ import {
 } from '@/lib/application-navigation';
 import { appointmentWeekDates } from '@/lib/appointment-calendar';
 import { practiceDateKey } from '@/lib/today-operations';
-import { instantFromLocal } from '@/lib/workflow-dates';
 import { ApplicationFrame } from './ApplicationFrame';
 import { AppointmentPlanner } from './AppointmentPlanner';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
@@ -58,11 +56,13 @@ import { WorkspaceHeader } from './workspace/WorkspaceHeader';
 import { Empty, WorkflowMoreButton } from './workspace/WorkspaceParts';
 import { useRecordLabels } from './workspace/use-record-labels';
 import { WorkflowForm } from './workspace/forms/WorkflowForm';
+import { formTextKeys } from './workspace/forms/form-text';
+import { submitForm } from './workspace/forms/submit-form';
 import {
+  type FormValues,
   type OpenModal,
   type PermissionCheck,
   type RequirementContext,
-  type Values,
   docVersion,
   requirementDocument,
   localInput,
@@ -661,9 +661,7 @@ export function WorkflowWorkspace({
     try {
       const result = (await perform(resource, body, record)) as { localReviewPath?: string };
       if (active.current) {
-        if (result?.localReviewPath?.startsWith('/patient-workflow#')) {
-          setLocalPatientLink(result.localReviewPath);
-        }
+        showLocalPatientLink(result?.localReviewPath);
         setToast(success);
       }
     } catch (cause) {
@@ -775,308 +773,38 @@ export function WorkflowWorkspace({
     closeRequirementActions();
     setModal(next);
   }
-  function localInstant(value: string, zone: string) {
-    try {
-      return instantFromLocal(value, zone);
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : '';
-      throw new WorkflowInputError(
-        t(
-          message.includes('twice') || message.includes('ambiguous')
-            ? 'workflow.dates.ambiguous'
-            : message.includes('does not exist') || message.includes('clocks')
-              ? 'workflow.dates.gap'
-              : 'workflow.dates.invalid',
-        ),
-      );
-    }
-  }
-  async function submitModal(values: Values, file: File | null, key: string) {
+  async function submitModal(values: FormValues, file: File | null, key: string) {
     if (!modal || !snapshot) {
       return;
     }
-    const m = modal;
-    const reason = values.reason?.trim();
-    if (
-      ['archive', 'restore', 'waiver', 'revoke', 'request-cancel'].includes(m.kind) &&
-      (reason?.length ?? 0) > 80
-    ) {
-      throw new WorkflowInputError(t('workflow.text.keepTheReasonTo80CharactersOrFewer'));
-    }
-    if (m.kind === 'patient') {
-      const payload = {
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
-        email: values.email.trim() || null,
-        phone: values.phone.trim() || null,
-        dateOfBirth: values.dateOfBirth || null,
-      };
-      const result = (await perform(
-        `patients${m.patient ? `/${m.patient.id}` : ''}`,
-        payload,
-        m.patient,
-        m.patient ? 'PATCH' : undefined,
-        key,
-      )) as WorkflowPatient;
-      if (!m.patient && result?.id) {
-        setPatientId(result.id);
-      }
-    }
-    if (m.kind === 'booking') {
-      const scheduledAt = localInstant(values.scheduledAt, zone);
-      const durationMinutes = Number(values.durationMinutes);
-      const payload = {
-        patientId: values.patientId,
-        providerId: values.providerId || null,
-        visitTypeId: values.visitTypeId || null,
-        scheduledAt,
-        endsAt: new Date(Date.parse(scheduledAt) + durationMinutes * 60000).toISOString(),
-        reason: reason || null,
-      };
-      await perform(
-        `appointments${m.appointment ? `/${m.appointment.id}` : ''}`,
-        payload,
-        m.appointment,
-        m.appointment ? 'PATCH' : undefined,
-        key,
-      );
-    }
-    if (m.kind === 'reconcile' && m.appointment) {
-      if (values.apply !== 'yes') {
-        throw new WorkflowInputError(
-          t('workflow.text.confirmThatYouWantToReplaceThisVisitSRequirementSnapshot'),
-        );
-      }
-      await perform(
-        `appointments/${m.appointment.id}/requirements/reconciliation`,
-        { apply: true },
-        m.appointment,
-        undefined,
-        key,
-      );
-    }
-    if (m.kind === 'evidence' && m.requirement) {
-      await perform(
-        `requirements/${m.requirement.id}/evidence`,
-        { documentVersionId: values.documentVersionId },
-        m.requirement,
-        undefined,
-        key,
-      );
-    }
-    if (m.kind === 'cancel' && m.appointment) {
-      await perform(
-        `appointments/${m.appointment.id}/cancellation`,
-        { reasonCode: values.reasonCode, note: reason },
-        m.appointment,
-        undefined,
-        key,
-      );
-    }
-    if (m.kind === 'upload') {
-      if (!file) {
-        throw new WorkflowInputError(t('workflow.text.chooseAFileToUpload'));
-      }
-      if (!file.size || file.size > 10 * 1024 * 1024) {
-        throw new WorkflowInputError(t('workflow.text.chooseANonemptyFileSmallerThan10MB'));
-      }
-      if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
-        throw new WorkflowInputError(t('workflow.text.chooseAPDFJPEGOrPNGFile'));
-      }
-      const result = (await adapter.upload(
-        values.patientId,
-        file,
-        {
-          documentTypeId: values.documentTypeId,
-          existingDocumentId: m.document?.id,
-          baseVersionId:
-            m.document?.currentVersionId ?? docVersion(m.document ?? { id: '', patientId: '' })?.id,
-          ...(m.requirement ? { requirementId: m.requirement.id } : {}),
-        },
-        key,
-        lifetime.current?.signal,
-      )) as { state?: string; promotion?: string };
-      if (result.promotion === 'requires_resolution') {
-        setProcessingNotice(
-          t(
-            'workflow.text.yourFilePassedSafetyChecksButAnotherVersionChangedInTheMeantimeOpenItsVersionHistoryAndSelectMakeCurrentToResolveTheConflict',
-          ),
-        );
-      }
-      if (result.state === 'quarantined') {
-        setProcessingNotice(
-          t(
-            'workflow.text.theFileWasReceivedButSafetyChecksCouldNotFinishItRemainsQuarantinedAndCannotBeReviewedContactYourAdministratorToRestoreScanning',
-          ),
-        );
-      }
-    }
-    if (m.kind === 'review' && m.document) {
-      const version = docVersion(m.document, m.versionId);
-      if (version?.review && !reason) {
-        throw new WorkflowInputError(
-          t('workflow.text.addANoteExplainingWhyYouAreCorrectingThisReview'),
-        );
-      }
-      if (!version) {
-        throw new WorkflowInputError(t('workflow.text.thereIsNoFileAvailableToReview'));
-      }
-      await perform(
-        `document-versions/${version.id}/reviews`,
-        {
-          decision: values.decision,
-          ...(values.decision === 'replacement_required'
-            ? { reasonCode: 'replacement_required' }
-            : version.review
-              ? { reasonCode: 'staff_correction' }
-              : {}),
-          note: reason,
-          ...(version.review?.id ? { supersedesReviewId: version.review.id } : {}),
-          expectedDocumentRevision: m.document.revision ?? m.document.concurrency?.revision ?? 1,
-          requirementIds: (values.requirementIds ?? '').split(',').filter(Boolean),
-        },
-        undefined,
-        undefined,
-        key,
-      );
-    }
-    if (['archive', 'restore'].includes(m.kind) && m.document) {
-      await perform(
-        `documents/${m.document.id}/${m.kind}`,
-        { reasonCode: reason },
-        m.document,
-        undefined,
-        key,
-      );
-    }
-    if (['waiver', 'revoke'].includes(m.kind) && m.requirement) {
-      await perform(
-        `requirements/${m.requirement.id}/${m.kind === 'waiver' ? 'waiver' : 'waiver-revocation'}`,
-        { reasonCode: reason },
-        m.requirement,
-        undefined,
-        key,
-      );
-    }
-    if (m.kind === 'request') {
-      const person = snapshot.patients.find((p) => p.id === values.patientId);
-      const selected = values.documentTypeIds?.split(',').filter(Boolean) ?? [];
-      if (!selected.length) {
-        throw new WorkflowInputError(t('workflow.text.chooseAtLeastOneVisitRequirementToRequest'));
-      }
-      if (
-        values.purpose === 'signature' &&
-        (!values.sourceDocumentVersionId || selected.length !== 1)
-      ) {
-        throw new WorkflowInputError(
-          t('workflow.text.selectOneRequirementAndAPreparedSourceDocumentForSigning'),
-        );
-      }
-      const result = (await perform(
-        'requests',
-        {
-          patientId: values.patientId,
-          appointmentId: values.appointmentId || null,
-          purpose: values.purpose,
-          recipient: {
-            name: patientName(person),
-            channel: 'email',
-            address: values.recipientEmail,
-          },
-          dueAt: values.dueAt ? localInstant(`${values.dueAt}T17:00`, zone) : null,
-          expiresAt: values.expiresAt ? localInstant(`${values.expiresAt}T23:59`, zone) : null,
-          items: selected.map((requirementId) => ({
-            requirementId,
-            ...(values.purpose === 'signature'
-              ? { sourceDocumentVersionId: values.sourceDocumentVersionId }
-              : {}),
-          })),
-        },
-        undefined,
-        undefined,
-        key,
-      )) as { localReviewPath?: string };
-      if (result?.localReviewPath?.startsWith('/patient-workflow#')) {
-        setLocalPatientLink(result.localReviewPath);
-      }
-    }
-    if (m.kind === 'request-cancel' && m.request) {
-      await perform(
-        `requests/${m.request.id}/cancellation`,
-        { reasonCode: reason },
-        m.request,
-        undefined,
-        key,
-      );
-    }
-    if (m.kind === 'template') {
-      const fields = JSON.parse(values.templateFields ?? '[]') as TemplateField[];
-      if (fields.some((f) => !f.label.trim())) {
-        throw new WorkflowInputError(t('workflow.text.giveEveryFieldALabel'));
-      }
-      const payload = {
-        title: values.title.trim(),
-        documentTypeId: values.documentTypeId,
-        content: values.content,
-        fieldSchema: fields,
-      };
-      if (m.template) {
-        await perform(
-          `templates/${m.template.id}/versions`,
-          { content: payload.content, fieldSchema: fields },
-          m.template,
-          undefined,
-          key,
-        );
-      } else {
-        await perform('templates', payload, undefined, undefined, key);
-      }
-    }
-    if (m.kind === 'prepare' && m.template) {
-      const version = m.template.versions?.find((v) => v.id === m.template!.publishedVersionId);
-      if (!version) {
-        throw new WorkflowInputError(
-          t('workflow.text.publishATemplateBeforePreparingAPatientDocument'),
-        );
-      }
-      await perform(
-        `templates/${m.template.id}/preparations`,
-        {
-          patientId: values.patientId,
-          templateVersionId: version.id,
-          answers: Object.fromEntries(
-            Object.entries(values)
-              .filter(([name]) => name.startsWith('answer_'))
-              .map(([name, value]) => [
-                name.slice(7),
-                (Array.isArray(version.fieldSchema)
-                  ? (version.fieldSchema as TemplateField[])
-                  : (version.fields ?? [])
-                ).find((f) => f.key === name.slice(7))?.type === 'checkbox'
-                  ? value === 'true'
-                  : value,
-              ]),
-          ),
-        },
-        m.template,
-        undefined,
-        key,
-      );
-    }
+    const result = await submitForm({
+      modal,
+      values,
+      file,
+      snapshot,
+      t,
+      save: (resource, body, record, method) => perform(resource, body, record, method, key),
+      upload: (uploadPatientId, uploadFile, input) =>
+        adapter.upload(uploadPatientId, uploadFile, input, key, lifetime.current?.signal),
+    });
     if (!active.current) {
       return;
     }
+    if (result.createdPatientId) {
+      setPatientId(result.createdPatientId);
+    }
+    if (result.processingNotice) {
+      setProcessingNotice(result.processingNotice);
+    }
+    showLocalPatientLink(result.localReviewPath);
     setModal(null);
     setReload((r) => r + 1);
-    setToast(
-      m.kind === 'upload'
-        ? t('workflow.text.fileReceivedCheckTheDocumentSProcessingStatusBeforeReview')
-        : m.kind === 'prepare'
-          ? t('workflow.text.documentPreparedForStaffReview')
-          : m.kind === 'request'
-            ? t('workflow.text.requestSavedCheckItsDeliveryStatusBelow')
-            : t('workflow.text.changesSaved'),
-    );
+    setToast(t(formTextKeys(modal).saved));
+  }
+  function showLocalPatientLink(path?: string) {
+    if (path?.startsWith('/patient-workflow#')) {
+      setLocalPatientLink(path);
+    }
   }
   function openDocument(id: string) {
     setError('');
