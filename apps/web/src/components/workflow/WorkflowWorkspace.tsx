@@ -1,29 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AccessLoading } from '@/components/access/AccessLoading';
 import { localizeNotice } from '@/i18n/notice';
 import { useI18n } from '@/i18n/provider';
-import { ApiError } from '@/lib/api/client';
 import type { CommunicationsAdapter } from '@/lib/api/communications';
 import type { WorkspaceView } from '@/lib/api/practice';
 import {
   type Requirement,
-  type WorkflowActivity,
   type WorkflowAdapter,
   type WorkflowAppointment,
   type WorkflowDocument,
-  type WorkflowPatient,
   type WorkflowRecord,
-  type WorkflowRequest,
-  type WorkflowSnapshot,
   type WorkflowTemplate,
   allowed,
   concurrencyOf,
   loadWorkflowAvailability,
-  loadWorkflowSchedule,
-  normalizeSnapshot,
 } from '@/lib/api/workflow';
 import {
   type ApplicationFrameOptions,
@@ -32,8 +25,6 @@ import {
   isWorkspaceDestination,
   staffNavigation,
 } from '@/lib/application-navigation';
-import { appointmentWeekDates } from '@/lib/appointment-calendar';
-import { practiceDateKey } from '@/lib/today-operations';
 import { ApplicationFrame } from './ApplicationFrame';
 import { AppointmentPlanner } from './AppointmentPlanner';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
@@ -55,6 +46,7 @@ import { WorkItemList } from './workspace/WorkItemList';
 import { WorkspaceHeader } from './workspace/WorkspaceHeader';
 import { Empty, WorkflowMoreButton } from './workspace/WorkspaceParts';
 import { useRecordLabels } from './workspace/use-record-labels';
+import { useWorkspaceRecords } from './workspace/use-workspace-records';
 import { WorkflowForm } from './workspace/forms/WorkflowForm';
 import { formTextKeys } from './workspace/forms/form-text';
 import { submitForm } from './workspace/forms/submit-form';
@@ -73,8 +65,6 @@ export type { WorkspaceView } from '@/lib/api/practice';
 
 import './workflow.css';
 
-type View = WorkspaceView;
-
 // A component boundary keeps event callbacks opaque while the parent composes the shared frame.
 function FramedWorkspace({
   renderFrame,
@@ -87,8 +77,6 @@ function FramedWorkspace({
 }) {
   return renderFrame(children, options);
 }
-
-const todayKey = () => new Date().toLocaleDateString('en-CA');
 
 export function WorkflowWorkspace({
   adapter,
@@ -121,34 +109,16 @@ export function WorkflowWorkspace({
 }) {
   const { t, locale, direction, uiError } = useI18n();
   const [notificationsVersion, setNotificationsVersion] = useState(0);
-  const [view, setView] = useState<View>(initialView ?? 'Today');
+  const [view, setView] = useState<WorkspaceView>(initialView ?? 'Today');
   const [navigationCollapsed, setNavigationCollapsed] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioTab, setStudioTab] = useState('build');
   const [studioTemplate, setStudioTemplate] = useState<WorkflowTemplate | null>(null);
   const [studioDirty, setStudioDirty] = useState(false);
   const [serverSearch, setServerSearch] = useState('');
-  const [baseSnapshot, setSnapshot] = useState<WorkflowSnapshot | null>(null);
-  const [scheduleState, setScheduleState] = useState<{
-    key: string;
-    data: WorkflowSnapshot | null;
-    error: string;
-    loading: boolean;
-  }>({ key: '', data: null, error: '', loading: false });
-  const [browsingDate, setDate] = useState(adapter.preview ? '2026-10-16' : todayKey);
-  const [todayDate, setTodayDate] = useState(adapter.preview ? '2026-10-16' : todayKey);
-  const [snapshotDate, setSnapshotDate] = useState('');
   const [todayFilter, setTodayFilter] = useState<TodayFilter>('all');
-  const date = view === 'Today' ? todayDate : browsingDate;
-  const scheduleWeekKey = appointmentWeekDates(browsingDate).join(',');
-  const scheduleSnapshot = scheduleState.key === scheduleWeekKey ? scheduleState.data : null;
-  const snapshot =
-    view === 'Schedule' && baseSnapshot && scheduleSnapshot ? scheduleSnapshot : baseSnapshot;
-  const [pageBusy, setPageBusy] = useState('');
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [reload, setReload] = useState(0);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [patientId, setPatientId] = useState<string | null>(null);
@@ -161,178 +131,58 @@ export function WorkflowWorkspace({
   const [tab, setTab] = useState('Readiness');
   const [modal, setModal] = useState<OpenModal | null>(null);
   const [busy, setBusy] = useState(false);
-  const [activity, setActivity] = useState<WorkflowActivity[]>([]);
   const [requirementAction, setRequirementAction] = useState<RequirementContext | null>(null);
   const [requirementLoading, setRequirementLoading] = useState(false);
   const requirementSelection = useRef(0);
-  const dateResolved = useRef(!!adapter.preview);
-  const snapshotDenied = useRef(false);
   const quickBusy = useRef(false);
   const objectUrls = useRef<string[]>([]);
-  const lifetime = useRef<AbortController | null>(null);
-  const active = useRef(true);
-  const showLoadError = useEffectEvent((cause: unknown, fallback: string) =>
-    setError(uiError(cause, fallback)),
-  );
-  const receiveSnapshot = useEffectEvent((data: WorkflowSnapshot) => {
-    // The snapshot is newer authority than /me and must still admit the open page.
-    if (!permitsView(view, data.capabilities)) {
-      snapshotDenied.current = true;
-      setSnapshot(null);
-      setScheduleState({ key: '', data: null, error: '', loading: false });
+  function showError(cause: unknown, fallbackKey: string) {
+    setError(cause instanceof WorkflowInputError ? cause.message : uiError(cause, fallbackKey));
+  }
+  const {
+    snapshot,
+    scheduleSnapshot,
+    schedule,
+    activity,
+    date,
+    browsingDate,
+    todayDate,
+    snapshotDate,
+    loading,
+    loadingMore,
+    setBrowsingDate,
+    loadMore,
+    loadHistory,
+    refresh,
+    ...records
+  } = useWorkspaceRecords({
+    adapter,
+    view,
+    search: serverSearch,
+    patientId,
+    showActivity: tab === 'Activity',
+    onAccessDenied,
+    onLoaded: () => setError(''),
+    onError: showError,
+    onAccessLost(loss) {
       setModal(null);
       setSearch('');
-      setActivity([]);
       setLocalPatientLink('');
-      setSecureFileUrl('');
-      setRequirementAction(null);
-      setStudioOpen(false);
-      setStudioDirty(false);
-      setError(t('access.home.workspaceDenied'));
-      onAccessDenied?.();
-      return false;
-    }
-    setSnapshot(data);
-    setError('');
-    return true;
+      if (loss !== 'records') {
+        setSecureFileUrl('');
+        setRequirementAction(null);
+      }
+      if (loss === 'page') {
+        setStudioOpen(false);
+        setStudioDirty(false);
+        setError(t('access.home.workspaceDenied'));
+      }
+    },
   });
   useEffect(() => {
-    active.current = true;
-    lifetime.current = new AbortController();
     const urls = objectUrls.current;
-    return () => {
-      active.current = false;
-      lifetime.current?.abort();
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [adapter]);
-  useEffect(() => {
-    if (snapshotDenied.current) {
-      return;
-    }
-    const controller = new AbortController();
-    let current = true;
-    queueMicrotask(() => {
-      if (current) {
-        setLoading(true);
-      }
-    });
-    adapter
-      .load(date, controller.signal, { q: serverSearch })
-      .then((data) => {
-        if (current) {
-          if (!receiveSnapshot(data)) {
-            return;
-          }
-          setSnapshotDate(date);
-          if (!dateResolved.current) {
-            dateResolved.current = true;
-            const locationDate = practiceDateKey(new Date(), data.timeZone);
-            setTodayDate(locationDate);
-            if (locationDate !== date) {
-              setDate(locationDate);
-            }
-          }
-        }
-      })
-      .catch((cause) => {
-        if (current) {
-          showLoadError(cause, 'workflow.text.unableToOpenTheWorkflow');
-          if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
-            setSnapshot(null);
-            setScheduleState({ key: '', data: null, error: '', loading: false });
-            setModal(null);
-            setSearch('');
-            setActivity([]);
-            setLocalPatientLink('');
-            onAccessDenied?.();
-          }
-        }
-      })
-      .finally(() => {
-        if (current) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      current = false;
-      controller.abort();
-    };
-  }, [adapter, date, reload, onAccessDenied, serverSearch]);
-  useEffect(() => {
-    if (adapter.preview || !baseSnapshot?.timeZone) {
-      return;
-    }
-    const update = () => setTodayDate(practiceDateKey(new Date(), baseSnapshot.timeZone));
-    const timer = window.setInterval(update, 30_000);
-    const foreground = () => {
-      if (document.visibilityState === 'visible') {
-        update();
-      }
-    };
-    document.addEventListener('visibilitychange', foreground);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', foreground);
-    };
-  }, [adapter.preview, baseSnapshot?.timeZone]);
-  const scheduleErrorText = useEffectEvent((cause: unknown) =>
-    uiError(cause, 'workflow.today.plannerLoadError'),
-  );
-  useEffect(() => {
-    if (
-      view !== 'Schedule' ||
-      !baseSnapshot?.capabilities?.appointmentsRead ||
-      snapshotDenied.current
-    ) {
-      return;
-    }
-    const controller = new AbortController();
-    const key = scheduleWeekKey;
-    queueMicrotask(() => {
-      if (!controller.signal.aborted) {
-        setScheduleState({ key, data: null, error: '', loading: true });
-      }
-    });
-    void loadWorkflowSchedule(adapter, key.split(','), controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-        if (data.capabilities?.appointmentsRead !== true) {
-          throw new ApiError(403, 'FORBIDDEN', 'FORBIDDEN');
-        }
-        setScheduleState({ key, data, error: '', loading: false });
-      })
-      .catch((cause) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-        if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
-          snapshotDenied.current = true;
-          setSnapshot(null);
-          setScheduleState({ key: '', data: null, error: '', loading: false });
-          setModal(null);
-          setSearch('');
-          setActivity([]);
-          setRequirementAction(null);
-          setLocalPatientLink('');
-          setSecureFileUrl('');
-          setScheduleState({ key, data: null, error: '', loading: false });
-          onAccessDenied?.();
-        } else {
-          setScheduleState({ key, data: null, error: scheduleErrorText(cause), loading: false });
-        }
-      });
-    return () => controller.abort();
-  }, [
-    adapter,
-    scheduleWeekKey,
-    reload,
-    view,
-    baseSnapshot?.capabilities?.appointmentsRead,
-    onAccessDenied,
-  ]);
   useEffect(() => {
     if (!toast) {
       return;
@@ -340,199 +190,14 @@ export function WorkflowWorkspace({
     const timer = setTimeout(() => setToast(''), 6000);
     return () => clearTimeout(timer);
   }, [toast]);
-  useEffect(() => {
-    if (tab !== 'Activity' || !patientId || !snapshot?.capabilities?.activityRead) {
-      return;
-    }
-    const controller = new AbortController();
-    adapter
-      .detail<WorkflowActivity[] | { items: WorkflowActivity[] }>(
-        `activity?patientId=${encodeURIComponent(patientId)}`,
-        controller.signal,
-      )
-      .then((data) => setActivity(Array.isArray(data) ? data : (data.items ?? [])))
-      .catch((cause) => {
-        if (!controller.signal.aborted) {
-          showLoadError(cause, 'workflow.text.unableToLoadActivity');
-        }
-      });
-    return () => {
-      controller.abort();
-      setActivity([]);
-    };
-  }, [adapter, patientId, tab, snapshot?.capabilities?.activityRead]);
-  useEffect(() => {
-    if (view !== 'Patients' || !patientId || !snapshot?.asOf) {
-      return;
-    }
-    const controller = new AbortController();
-    adapter
-      .detail<
-        WorkflowPatient & {
-          appointments?: WorkflowAppointment[];
-          documents?: WorkflowDocument[];
-          requests?: WorkflowRequest[];
-        }
-      >(`patients/${patientId}`, controller.signal)
-      .then((detail) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-        setSnapshot((current) => {
-          if (!current) {
-            return current;
-          }
-          const merge = <T extends { id: string }>(old: T[], incoming: T[] = []) => [
-            ...old.filter((item) => !incoming.some((next) => next.id === item.id)),
-            ...incoming,
-          ];
-          return normalizeSnapshot({
-            ...current,
-            patients: merge(current.patients, [detail]),
-            appointments: merge(current.appointments, detail.appointments),
-            documents: merge(current.documents, detail.documents),
-            requests: merge(
-              current.requests,
-              detail.requests?.map((request) => ({
-                ...request,
-                status: request.status ?? request.state ?? 'open',
-              })),
-            ),
-          });
-        });
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) {
-          showLoadError(cause, 'workflow.text.thePatientProfileCouldNotBeOpened');
-        }
-      });
-    return () => controller.abort();
-  }, [adapter, patientId, view, snapshot?.asOf]);
-  function updateActiveSnapshot(
-    update: (current: WorkflowSnapshot | null) => WorkflowSnapshot | null,
-  ) {
-    if (view === 'Schedule') {
-      setScheduleState((current) =>
-        current.key === scheduleWeekKey ? { ...current, data: update(current.data) } : current,
-      );
-    } else {
-      setSnapshot(update);
-    }
-  }
-  async function loadMore(collection: string) {
-    if (!snapshot?.pagination?.[collection]?.nextCursor || pageBusy) {
-      return;
-    }
-    setPageBusy(collection);
-    try {
-      const resource =
-        (
-          {
-            visitTypes: 'visit-types',
-            documentTypes: 'document-types',
-            workItems: 'work-items',
-          } as Record<string, string>
-        )[collection] ?? collection;
-      const page = await adapter.page<WorkflowRecord>(
-        `${resource}?cursor=${encodeURIComponent(snapshot.pagination[collection].nextCursor!)}&date=${date}&q=${encodeURIComponent(serverSearch)}`,
-        lifetime.current?.signal,
-      );
-      if (!active.current) {
-        return;
-      }
-      updateActiveSnapshot((current) => {
-        if (!current) {
-          return current;
-        }
-        const old =
-          ((current as unknown as Record<string, unknown>)[collection] as WorkflowRecord[]) ?? [];
-        const merged = [
-          ...old,
-          ...page.data.filter((item) => !old.some((previous) => previous.id === item.id)),
-        ];
-        return normalizeSnapshot({
-          ...current,
-          [collection]: merged,
-          pagination: { ...current.pagination, [collection]: page.pagination },
-        } as WorkflowSnapshot);
-      });
-    } catch (cause) {
-      if (active.current) {
-        setError(
-          cause instanceof WorkflowInputError
-            ? cause.message
-            : uiError(cause, 'workflow.text.unableToLoadMoreRecords'),
-        );
-      }
-    } finally {
-      if (active.current) {
-        setPageBusy('');
-      }
-    }
-  }
-  async function loadHistory(kind: 'documentVersions' | 'templateVersions', id: string) {
-    const cursor = snapshot?.relatedPagination?.[kind]?.[id]?.nextCursor;
-    if (!cursor || pageBusy) {
-      return;
-    }
-    setPageBusy(id);
-    try {
-      const page = await adapter.page<WorkflowRecord>(
-        `${kind === 'documentVersions' ? 'documents' : 'templates'}/${id}/versions?cursor=${encodeURIComponent(cursor)}&limit=20`,
-        lifetime.current?.signal,
-      );
-      if (!active.current) {
-        return;
-      }
-      updateActiveSnapshot((current) => {
-        if (!current) {
-          return current;
-        }
-        const collection = kind === 'documentVersions' ? 'documents' : 'templates';
-        const records = current[collection].map((record) =>
-          record.id === id
-            ? {
-                ...record,
-                versions: [
-                  ...(record.versions ?? []),
-                  ...page.data.filter(
-                    (next) => !record.versions?.some((old) => old.id === next.id),
-                  ),
-                ],
-              }
-            : record,
-        );
-        return normalizeSnapshot({
-          ...current,
-          [collection]: records,
-          relatedPagination: {
-            ...current.relatedPagination,
-            [kind]: { ...current.relatedPagination?.[kind], [id]: page.pagination },
-          },
-        } as WorkflowSnapshot);
-      });
-    } catch (cause) {
-      if (active.current) {
-        setError(
-          cause instanceof WorkflowInputError
-            ? cause.message
-            : uiError(cause, 'workflow.text.unableToLoadVersionHistory'),
-        );
-      }
-    } finally {
-      if (active.current) {
-        setPageBusy('');
-      }
-    }
-  }
   function moreButton(collection: string) {
     return snapshot?.pagination?.[collection]?.hasMore ? (
       <WorkflowMoreButton
-        disabled={!!pageBusy}
+        disabled={!!loadingMore}
         collection={collection}
         onLoad={loadMore}
         label={
-          pageBusy === collection ? (
+          loadingMore === collection ? (
             <AccessLoading label={t('workflow.text.loading')} inline />
           ) : (
             t(`workflow.pagination.${collection}`)
@@ -560,30 +225,13 @@ export function WorkflowWorkspace({
     }
     action();
   };
-  function changeView(next: View) {
+  function changeView(next: WorkspaceView) {
     if (snapshot && !permitsView(next, snapshot.capabilities)) {
-      snapshotDenied.current = true;
-      setSnapshot(null);
-      setScheduleState({ key: '', data: null, error: '', loading: false });
-      setModal(null);
-      setSearch('');
-      setActivity([]);
-      setLocalPatientLink('');
-      setSecureFileUrl('');
-      setRequirementAction(null);
-      setStudioOpen(false);
-      setStudioDirty(false);
-      setError(t('access.home.workspaceDenied'));
-      onAccessDenied?.();
+      records.refuse();
       return;
     }
-    if (next === 'Today' && !adapter.preview && snapshot?.timeZone) {
-      setTodayDate(practiceDateKey(new Date(), snapshot.timeZone));
-    }
+    records.prepareView(next);
     setAppointmentId(null);
-    setScheduleState((current) =>
-      next === 'Schedule' ? current : { key: '', data: null, error: '', loading: false },
-    );
     setStudioOpen(false);
     setStudioDirty(false);
     setView(next);
@@ -595,7 +243,7 @@ export function WorkflowWorkspace({
     setTemplateId(null);
     onWorkspaceViewChange?.(next);
   }
-  function navigate(next: View) {
+  function navigate(next: WorkspaceView) {
     if (studioDirty && !window.confirm(t('workflow.studio.discard'))) {
       return;
     }
@@ -640,10 +288,10 @@ export function WorkflowWorkspace({
       method,
       revision: record ? concurrencyOf(record) : undefined,
       key,
-      signal: lifetime.current?.signal,
+      signal: records.signal(),
     });
-    if (active.current) {
-      setReload((r) => r + 1);
+    if (records.isActive()) {
+      refresh();
     }
     return result;
   }
@@ -660,21 +308,17 @@ export function WorkflowWorkspace({
     setBusy(true);
     try {
       const result = (await perform(resource, body, record)) as { localReviewPath?: string };
-      if (active.current) {
+      if (records.isActive()) {
         showLocalPatientLink(result?.localReviewPath);
         setToast(success);
       }
     } catch (cause) {
-      if (active.current) {
-        setError(
-          cause instanceof WorkflowInputError
-            ? cause.message
-            : uiError(cause, 'workflow.text.theUpdateCouldNotBeSaved'),
-        );
+      if (records.isActive()) {
+        showError(cause, 'workflow.text.theUpdateCouldNotBeSaved');
       }
     } finally {
       quickBusy.current = false;
-      if (active.current) {
+      if (records.isActive()) {
         setBusy(false);
       }
     }
@@ -691,8 +335,8 @@ export function WorkflowWorkspace({
     }
     setBusy(true);
     try {
-      const blob = await adapter.file(version.id, purpose, lifetime.current?.signal);
-      if (!active.current) {
+      const blob = await adapter.file(version.id, purpose, records.signal());
+      if (!records.isActive()) {
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -700,15 +344,11 @@ export function WorkflowWorkspace({
       setSecureFileUrl(url);
       setToast(t('workflow.text.secureFileReadyOpenItWithTheLinkInThisDocumentPanel'));
     } catch (cause) {
-      if (active.current) {
-        setError(
-          cause instanceof WorkflowInputError
-            ? cause.message
-            : uiError(cause, 'workflow.text.unableToOpenThisDocument'),
-        );
+      if (records.isActive()) {
+        showError(cause, 'workflow.text.unableToOpenThisDocument');
       }
     } finally {
-      if (active.current) {
+      if (records.isActive()) {
         setBusy(false);
       }
     }
@@ -732,9 +372,9 @@ export function WorkflowWorkspace({
     try {
       const document = await adapter.detail<WorkflowDocument>(
         `documents/${target.documentId}`,
-        lifetime.current?.signal,
+        records.signal(),
       );
-      if (!active.current || selection !== requirementSelection.current) {
+      if (!records.isActive() || selection !== requirementSelection.current) {
         return;
       }
       if (
@@ -747,24 +387,13 @@ export function WorkflowWorkspace({
           ),
         );
       }
-      updateActiveSnapshot((current) =>
-        current
-          ? normalizeSnapshot({
-              ...current,
-              documents: [...current.documents.filter((item) => item.id !== document.id), document],
-            })
-          : current,
-      );
+      records.putDocument(document);
     } catch (cause) {
-      if (active.current && selection === requirementSelection.current) {
-        setError(
-          cause instanceof WorkflowInputError
-            ? cause.message
-            : uiError(cause, 'workflow.text.theDocumentCouldNotBeOpenedPleaseTryAgain'),
-        );
+      if (records.isActive() && selection === requirementSelection.current) {
+        showError(cause, 'workflow.text.theDocumentCouldNotBeOpenedPleaseTryAgain');
       }
     } finally {
-      if (active.current && selection === requirementSelection.current) {
+      if (records.isActive() && selection === requirementSelection.current) {
         setRequirementLoading(false);
       }
     }
@@ -785,9 +414,9 @@ export function WorkflowWorkspace({
       t,
       save: (resource, body, record, method) => perform(resource, body, record, method, key),
       upload: (uploadPatientId, uploadFile, input) =>
-        adapter.upload(uploadPatientId, uploadFile, input, key, lifetime.current?.signal),
+        adapter.upload(uploadPatientId, uploadFile, input, key, records.signal()),
     });
-    if (!active.current) {
+    if (!records.isActive()) {
       return;
     }
     if (result.createdPatientId) {
@@ -798,7 +427,7 @@ export function WorkflowWorkspace({
     }
     showLocalPatientLink(result.localReviewPath);
     setModal(null);
-    setReload((r) => r + 1);
+    refresh();
     setToast(t(formTextKeys(modal).saved));
   }
   function showLocalPatientLink(path?: string) {
@@ -904,9 +533,8 @@ export function WorkflowWorkspace({
           <button
             className="wf-link"
             onClick={() => {
-              snapshotDenied.current = false;
               setError('');
-              setReload((r) => r + 1);
+              records.retry();
             }}
           >
             {t('workflow.text.refreshRecords')}
@@ -938,7 +566,7 @@ export function WorkflowWorkspace({
               <CommunicationsWorkspace
                 adapter={communicationsAdapter}
                 snapshot={snapshot}
-                onChanged={() => setReload((value) => value + 1)}
+                onChanged={refresh}
               />
             )}
           {view === 'Notifications' &&
@@ -953,7 +581,7 @@ export function WorkflowWorkspace({
                   if (!work) {
                     return;
                   }
-                  setReload((value) => value + 1);
+                  refresh();
                   if (work.patientId) {
                     openPatient(work.patientId);
                   } else if (work.appointmentId) {
@@ -971,7 +599,7 @@ export function WorkflowWorkspace({
               snapshot={snapshot}
               mode={view === 'Manager' ? 'manager' : 'insurance'}
               date={date}
-              onDateChange={setDate}
+              onDateChange={setBrowsingDate}
               onOpenQueue={() => navigate('Insurance')}
               onOpenSchedule={() => navigate('Schedule')}
               onLoadAppointments={() => void loadMore('appointments')}
@@ -989,7 +617,7 @@ export function WorkflowWorkspace({
               onSelect={(visit) => setAppointmentId(visit.id)}
               canUpdate={(visit) => can('appointment.update', visit)}
               onAdvance={changeVisitStatus}
-              onRefresh={() => setReload((value) => value + 1)}
+              onRefresh={refresh}
               details={visitDetails}
               more={moreButton('appointments')}
             />
@@ -1004,13 +632,13 @@ export function WorkflowWorkspace({
                 providers={scheduleSnapshot?.providers ?? snapshot.providers}
                 visitTypes={scheduleSnapshot?.visitTypes ?? snapshot.visitTypes}
                 selectedAppointmentId={appointmentId}
-                loading={scheduleState.loading || (!scheduleSnapshot && !scheduleState.error)}
-                error={scheduleState.error}
+                loading={schedule.loading || (!scheduleSnapshot && !schedule.error)}
+                error={schedule.error}
                 busy={busy}
                 canBook={can('appointment.create')}
                 onDateChange={(value) => {
                   setAppointmentId(null);
-                  setDate(value);
+                  setBrowsingDate(value);
                 }}
                 onSelect={(visit) => setAppointmentId(visit.id)}
                 onBook={(slot) =>
@@ -1034,12 +662,8 @@ export function WorkflowWorkspace({
                   )
                 }
               />
-              {scheduleState.error && (
-                <button
-                  type="button"
-                  className="wf-button"
-                  onClick={() => setReload((value) => value + 1)}
-                >
+              {schedule.error && (
+                <button type="button" className="wf-button" onClick={refresh}>
                   {t('workflow.text.refreshRecords')}
                 </button>
               )}
@@ -1085,7 +709,7 @@ export function WorkflowWorkspace({
                     onRequestAction={(path, body, record, message) =>
                       void quickAction(path, body, record, message)
                     }
-                    onChanged={() => setReload((value) => value + 1)}
+                    onChanged={refresh}
                   />
                 )
               }
@@ -1111,7 +735,7 @@ export function WorkflowWorkspace({
               snapshot={snapshot}
               template={studioTemplate}
               canManage={can('configuration.manage')}
-              onChanged={() => setReload((r) => r + 1)}
+              onChanged={refresh}
               onClose={() => {
                 setStudioOpen(false);
                 setStudioDirty(false);
@@ -1124,7 +748,7 @@ export function WorkflowWorkspace({
               snapshot={snapshot}
               adapter={adapter}
               can={can}
-              onChanged={() => setReload((r) => r + 1)}
+              onChanged={refresh}
               onNewTemplate={() => setModal({ kind: 'template' })}
               onOpenStudio={() => openStudio(null)}
               onOpenTemplate={(id) => {
@@ -1178,7 +802,7 @@ export function WorkflowWorkspace({
           error={error}
           secureFileUrl={secureFileUrl}
           busy={busy}
-          pageBusy={pageBusy}
+          pageBusy={loadingMore}
           can={can}
           onClose={() => setDocumentId(null)}
           onOpenModal={(next) => {
@@ -1203,7 +827,7 @@ export function WorkflowWorkspace({
           snapshot={snapshot}
           error={error}
           busy={busy}
-          pageBusy={pageBusy}
+          pageBusy={loadingMore}
           can={can}
           onClose={() => setTemplateId(null)}
           onOpenModal={(next) => {
