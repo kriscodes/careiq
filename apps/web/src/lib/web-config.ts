@@ -20,7 +20,7 @@ export function apiRequestUrl(value: string | undefined, path: string): string {
   }
   return target.href;
 }
-export function isPreviewPath(path: string): boolean {
+export function isDesignPreviewPath(path: string): boolean {
   let decoded = path;
   try {
     decoded = decodeURIComponent(path).replaceAll('\\', '/');
@@ -29,7 +29,7 @@ export function isPreviewPath(path: string): boolean {
   }
   return decoded === '/workflow-preview' || decoded.startsWith('/workflow-preview/');
 }
-export function previewEnabled(environment: string | undefined): boolean {
+export function designPreviewEnabled(environment: string | undefined): boolean {
   return environment !== 'production';
 }
 export function validateProductionWebConfig(env: Record<string, string | undefined>) {

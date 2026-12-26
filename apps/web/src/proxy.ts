@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server';
 import { normalizeClerkContinuation } from '@/lib/clerk-continuation';
-import { isPreviewPath, previewEnabled } from '@/lib/web-config';
+import { designPreviewEnabled, isDesignPreviewPath } from '@/lib/web-config';
 import { studioInsightsConfiguredOrigin } from '../../../packages/studio-insights/collector';
 
 const apiOrigin = (() => {
@@ -55,8 +55,8 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
       : new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
   // The synthetic workflow preview is for development only; production answers 404.
-  if (isPreviewPath(request.nextUrl.pathname)) {
-    return previewEnabled(process.env.NODE_ENV)
+  if (isDesignPreviewPath(request.nextUrl.pathname)) {
+    return designPreviewEnabled(process.env.NODE_ENV)
       ? NextResponse.next()
       : new NextResponse(null, {
           status: 404,

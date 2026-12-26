@@ -8,8 +8,8 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import proxy, { config } from '../src/proxy';
 import {
   apiRequestUrl,
-  isPreviewPath,
-  previewEnabled,
+  designPreviewEnabled,
+  isDesignPreviewPath,
   validateProductionWebConfig,
 } from '../src/lib/web-config';
 
@@ -64,9 +64,9 @@ test('production configuration requires live mode and fails before contacting a 
   assert.doesNotThrow(() => validateProductionWebConfig({ NODE_ENV: 'development' }));
 });
 test('the preview static files and page all match Proxy and are disabled in production', async () => {
-  assert.equal(previewEnabled('production'), false);
-  assert.equal(previewEnabled('development'), true);
-  assert.equal(isPreviewPath('/workflow-preview-other'), false);
+  assert.equal(designPreviewEnabled('production'), false);
+  assert.equal(designPreviewEnabled('development'), true);
+  assert.equal(isDesignPreviewPath('/workflow-preview-other'), false);
   const environment = process.env.NODE_ENV;
   Reflect.set(process.env, 'NODE_ENV', 'production');
   try {
