@@ -66,7 +66,7 @@ function healthyFetcher(release, override = () => undefined) {
     if (url.pathname === '/.well-known/careiq-release.json') {
       return json({ service: `careiq-${name}`, revision: release.services[name].revision });
     }
-    if (url.pathname === '/design-preview') {
+    if (url.pathname === '/workflow-preview') {
       return new Response(null, { status: 404 });
     }
     return html();
@@ -158,7 +158,7 @@ test('wrong revision, bad database, missing protections and unsigned success blo
       new Response('<html/>', { headers: { 'content-type': 'text/html' } }),
       /headers/,
     ],
-    ['web', '/design-preview', html(), /preview/],
+    ['web', '/workflow-preview', html(), /preview/],
   ]) {
     const release = manifest();
     await assert.rejects(

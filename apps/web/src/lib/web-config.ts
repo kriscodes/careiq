@@ -20,18 +20,16 @@ export function apiRequestUrl(value: string | undefined, path: string): string {
   }
   return target.href;
 }
-export function isDesignPreviewPath(path: string): boolean {
+export function isPreviewPath(path: string): boolean {
   let decoded = path;
   try {
     decoded = decodeURIComponent(path).replaceAll('\\', '/');
   } catch {
     /* Invalid paths remain unavailable to the file server. */
   }
-  return ['/design-preview', '/workflow-preview'].some(
-    (prefix) => decoded === prefix || decoded.startsWith(`${prefix}/`),
-  );
+  return decoded === '/workflow-preview' || decoded.startsWith('/workflow-preview/');
 }
-export function designPreviewEnabled(environment: string | undefined): boolean {
+export function previewEnabled(environment: string | undefined): boolean {
   return environment !== 'production';
 }
 export function validateProductionWebConfig(env: Record<string, string | undefined>) {

@@ -4,7 +4,7 @@ October 18, 2026 · Implementation proposal · Responsive web and patient mobile
 
 Patient requests, reminders and completed-copy notices need a reliable path from a committed workflow event to a permitted recipient and a truthful delivery outcome. Staff need an inbox for assignments, changes in work ownership and overdue work, with actions that open the current authorized record. The designs share delivery infrastructure while preserving separate patient access, staff authorization and source-work status.
 
-The [interactive prototype](prototype/index.html) contains ten primary views, request review and delivery dialogs, email/SMS previews, patient access and communication choices, staff alert detail, and recovery states. The synthetic clock is October 19, 2026 at 8:30 AM Pacific Time.
+The interactive prototype, now only in Git history, contained ten primary views, request review and delivery dialogs, email/SMS previews, patient access and communication choices, staff alert detail, and recovery states. The synthetic clock is October 19, 2026 at 8:30 AM Pacific Time.
 
 ## Product boundaries
 
@@ -42,7 +42,7 @@ The prototype's sidebar is a design-review navigator containing every new surfac
 | Staff routing | Initial assignment, reassignment, overdue threshold and finite escalation audience; current active membership and location/record permission; actor exclusion and deduplication. |
 | Sender setup | Sender identity/domain or SMS sender readiness, callback health, test evidence, platform activation gate, pause control and safe operational metrics. No secret values in staff screens. |
 
-The machine-readable inventory maps these surfaces to drawings, dialogs and specification-only requirements. Some production paths, including contact verification, exact-file streaming and revoked-session handling, are specified but deliberately simulated in the prototype.
+Some production paths, including contact verification, exact-file streaming and revoked-session handling, are specified but deliberately simulated in the prototype.
 
 ## Patient journeys
 
@@ -138,6 +138,6 @@ Canonical integration points and exact source references are in the backend desi
 
 ## Verification scope
 
-Browser interactions and layout were checked at 1440, 1024, 768, 390 and 320px, plus recovery states, patient states, channel queueing, duplicate prevention, original-send reconciliation, scope filtering, read-only details, read versus work status, explicit location policy editing, saved local preferences and dialog focus. Screenshots are in `screens/`.
+Browser interactions and layout were checked at 1440, 1024, 768, 390 and 320px, plus recovery states, patient states, channel queueing, duplicate prevention, original-send reconciliation, scope filtering, read-only details, read versus work status, explicit location policy editing, saved local preferences and dialog focus.
 
 These checks validate the local design reference. Server authorization, provider behavior, exact-file access, native devices, migrations and full assistive-technology compliance require implementation acceptance from the separate checklist.

@@ -5,16 +5,12 @@ test('production rejects reviewer pages and static assets before Clerk, includin
   request,
 }) => {
   for (const path of [
-    '/design-preview',
     '/workflow-preview',
     '/workflow%2Dpreview',
+    '/workflow-preview/index.html',
+    '/workflow-preview/fixture.png',
     '/workflow-preview%2Findex.html',
-    '/design-preview/index.html',
-    '/design-preview/web-design-board.png',
-    '/design-preview/ios-design-board.png',
-    '/design-preview/android-design-board.png',
-    '/design-preview%2Findex.html',
-    '/design%2Dpreview/index.html',
+    '/workflow%2Dpreview/index.html',
   ]) {
     const response = await request.get(path, {
       headers: { accept: 'application/json' },

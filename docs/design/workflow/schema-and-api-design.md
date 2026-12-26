@@ -716,7 +716,6 @@ Recommended defaults are part of this draft, not previously approved product pol
 - [Audit architecture](../../decisions/010-audit-logging-architecture.md) and [current audit implementation limits](../../security-hardening.md)
 - [Document storage decision](../../decisions/013-file-and-doc-storage-architecture.md)
 - [API decision](../../decisions/011-api-architecture-and-versioning.md)
-- [Workflow design](../../../docs/design/workflow/approved-prototype.html) and [document/signing revision](../../../docs/design/workflow/approved-prototype.html)
 - [Authentication and onboarding handoff](../auth-onboarding/design-handoff.md)
 
 This is a schema and payload proposal. Executable migrations, generated OpenAPI contracts and production changes remain implementation work.

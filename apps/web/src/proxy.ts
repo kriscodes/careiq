@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server';
 import { normalizeClerkContinuation } from '@/lib/clerk-continuation';
-import { designPreviewEnabled, isDesignPreviewPath } from '@/lib/web-config';
+import { isPreviewPath, previewEnabled } from '@/lib/web-config';
 import { studioInsightsConfiguredOrigin } from '../../../packages/studio-insights/collector';
 
 const apiOrigin = (() => {
@@ -54,9 +54,9 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
         })
       : new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
-  // Cover the static HTML/PNG files as well as the gallery page. Never publish the reviewer harness.
-  if (isDesignPreviewPath(request.nextUrl.pathname)) {
-    return designPreviewEnabled(process.env.NODE_ENV)
+  // The synthetic workflow preview is for development only; production answers 404.
+  if (isPreviewPath(request.nextUrl.pathname)) {
+    return previewEnabled(process.env.NODE_ENV)
       ? NextResponse.next()
       : new NextResponse(null, {
           status: 404,
@@ -76,7 +76,6 @@ export const config = {
     '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
     '/(api|trpc)(.*)',
     '/__clerk/(.*)',
-    '/design-preview(.*)',
     '/workflow-preview(.*)',
     '/(.*%.*)',
   ],
