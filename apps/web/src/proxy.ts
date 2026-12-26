@@ -54,7 +54,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
         })
       : new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
-  // Cover the static HTML/PNG files as well as the gallery page. Never publish the reviewer harness.
+  // The synthetic workflow preview is for development only; production answers 404.
   if (isDesignPreviewPath(request.nextUrl.pathname)) {
     return designPreviewEnabled(process.env.NODE_ENV)
       ? NextResponse.next()
@@ -76,7 +76,6 @@ export const config = {
     '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
     '/(api|trpc)(.*)',
     '/__clerk/(.*)',
-    '/design-preview(.*)',
     '/workflow-preview(.*)',
     '/(.*%.*)',
   ],

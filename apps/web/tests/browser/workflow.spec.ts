@@ -439,7 +439,7 @@ test('forms studio saves real v2 commands, publishes locked versions, and discar
   await studio.getByLabel('Has allergies', { exact: true }).check();
   await expect(studio.getByLabel('Allergy details *', { exact: true })).toHaveValue('');
   if (process.env.CAREIQ_CAPTURE_STUDIO === '1') {
-    const directory = resolve(__dirname, '../../../../docs/verification/forms-studio-2026-10-17');
+    const directory = resolve(__dirname, '../../test-results/captures');
     await mkdir(directory, { recursive: true });
     await page.screenshot({
       path: resolve(directory, 'patient-preview-desktop.png'),
@@ -1043,7 +1043,7 @@ test('insurance views fit desktop and narrow web layouts', async ({ page, harnes
   ).toBeVisible();
   await expect(page.locator('.ci-metric')).toHaveCount(4);
   if (process.env.CAREIQ_CAPTURE_DESIGN === '1') {
-    const directory = resolve(__dirname, '../../../../docs/verification/manager-insurance');
+    const directory = resolve(__dirname, '../../test-results/captures');
     await mkdir(directory, { recursive: true });
     await page.screenshot({ path: resolve(directory, 'manager-desktop.png'), fullPage: true });
   }
@@ -1058,10 +1058,7 @@ test('insurance views fit desktop and narrow web layouts', async ({ page, harnes
   );
   if (process.env.CAREIQ_CAPTURE_DESIGN === '1') {
     await page.screenshot({
-      path: resolve(
-        __dirname,
-        '../../../../docs/verification/manager-insurance/insurance-mobile.png',
-      ),
+      path: resolve(__dirname, '../../test-results/captures/insurance-mobile.png'),
       fullPage: true,
     });
   }

@@ -4,7 +4,7 @@ Visual design handoff · Web, iOS and Android · October 6, 2026
 
 ## Design intent
 
-Help a practice owner establish an account and a first location with a short, calm flow. Help an invited teammate understand where they are joining and what happens before they can work. These designs are a reviewable prototype; they do not activate authentication, send invitations, provision practices, or release native apps.
+Help a practice owner establish an account and a first location with a short, calm flow. Help an invited teammate understand where they are joining and what happens before they can work. These designs do not activate authentication, send invitations, provision practices, or release native apps.
 
 Keep every product page background white. Retain CareIQ’s existing sage accent and restrained typography. Use color for actions, selected states and small supporting surfaces; avoid colored full-page backgrounds, decorative onboarding illustrations and excessive reassurance copy.
 
@@ -87,8 +87,8 @@ Implementation update — October 6, 2026: the canonical web and Expo iOS/Androi
 
 Map screens to provider-supported auth states and current API outcomes; implement the three-step presentation without expanding required data; prove owner assignment and invitee confirmation; verify retries, denied access and stale context responses. Review keyboard, text scaling, safe areas and invitation links on both native platforms. Use synthetic identities and practice data in design fixtures.
 
-The completed design set contains 34 screen designs adapted for three platforms (102 PNGs), three overview boards and an interactive preview. Browser review passed at 1024, 736, 390, 360 and 320px widths without horizontal overflow. Owner setup, invitation email matching, approval gating, setup resume, explicit location assignment, password recovery and dialog focus were checked in the prototype. This is browser validation of the designs, not native device or production authentication testing.
+The completed design set contains 34 screen designs adapted for three platforms (102 PNGs), three overview boards and an interactive preview. Those design files are no longer kept in the repository; the implemented screens and Git history are the reference. Browser review passed at 1024, 736, 390, 360 and 320px widths without horizontal overflow. Owner setup, invitation email matching, approval gating, setup resume, explicit location assignment, password recovery and dialog focus were checked in the prototype. This is browser validation of the designs, not native device or production authentication testing.
 
-Local authority: `docs/practice-access-implementation.md`, ADR-005, ADR-017, `docs/design/mobile-architecture.md`, `PracticeAccess.tsx`, `PracticeSettings.tsx` and `practice-access.service.ts` in the read-only reviewed `careiq-practice-mobile` repository.
+Local authority: `docs/practice-access-implementation.md`, ADR-005, ADR-017, `PracticeAccess.tsx`, `PracticeSettings.tsx` and `practice-access.service.ts` in the read-only reviewed `careiq-practice-mobile` repository.
 
 Inspiration: [SimplePractice account setup](https://support.simplepractice.com/hc/en-us/articles/46228326151181-Getting-started-with-SimplePractice-Part-1-Readying-your-account) and [Jane clinic information](https://jane.app/guide/step-1-clinic-information) inform minimum setup tasks; [Jane onboarding support](https://jane.app/start) informs quiet assistance; [Jane MFA alternatives](https://jane.app/guide/2-step-verification-faq) informs recovery choices; [Tebra’s practice wizard](https://helpme.tebra.com/Tebra_PM/01_Configure_System/Practice_Setup_Wizard/New_Practice_Setup) informs resumable steps. Adapt the interaction principles to CareIQ’s access model and visual language.

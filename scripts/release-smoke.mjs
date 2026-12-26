@@ -199,7 +199,7 @@ export async function verifyRelease(manifest, options = {}) {
             }
           }
           if (name === 'web') {
-            const preview = await request('/design-preview');
+            const preview = await request('/workflow-preview');
             try {
               requireCondition(
                 preview.status === 404,

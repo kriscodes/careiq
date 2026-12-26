@@ -28,12 +28,11 @@ pnpm local:status
 | --- | --- |
 | Staff workflow preview | [Open workflow preview](http://localhost:3101/workflow-preview) |
 | Protected audit review | [Open audit review](http://localhost:3101/audit) |
-| Web design preview | [Open web preview](http://localhost:3101/design-preview) |
 | Web authentication | [Open web sign in](http://localhost:3101/sign-in) |
 | Marketing | [Open marketing](http://localhost:3102) |
 | API/database health | [Check API health](http://localhost:3100/health) |
 
-The web sample galleries use synthetic data. Real authentication uses the existing Clerk **test** application. Signup creates an identity; it does not approve a founder or automatically create a practice. Only founder IDs already explicitly configured in the API environment are retained. Invitation acceptance continues to require owner confirmation and location assignments.
+The workflow preview uses synthetic data. Real authentication uses the existing Clerk **test** application. Signup creates an identity; it does not approve a founder or automatically create a practice. Only founder IDs already explicitly configured in the API environment are retained. Invitation acceptance continues to require owner confirmation and location assignments.
 
 ## Isolation and private state
 

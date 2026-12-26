@@ -29,7 +29,7 @@ AUDIT_ROLE = "careiq_review_audit"
 LABEL = "com.careiq.local-review"
 APPS = {
     "api": {"directory": "apps/api", "port": 3100, "url": "http://localhost:3100/health", "health": "/health"},
-    "web": {"directory": "apps/web", "port": 3101, "url": "http://localhost:3101/design-preview", "health": "/design-preview"},
+    "web": {"directory": "apps/web", "port": 3101, "url": "http://localhost:3101/workflow-preview", "health": "/workflow-preview"},
     "marketing": {"directory": "apps/marketing", "port": 3102, "url": "http://localhost:3102", "health": "/"},
 }
 PRIVATE_VALUES: set[str] = set()

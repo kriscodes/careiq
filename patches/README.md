@@ -24,8 +24,6 @@ Install with the pinned Node/pnpm and `pnpm install --frozen-lockfile`. An alter
 
 The October 16 Next.js update is documented in [security version notes](../docs/security/next-october-2026.md). Existing backports remain unchanged.
 
-The subsequent SDK57 patch alignment and Doctor results are recorded in [Expo patch verification](../docs/security/expo-sdk57-patches-2026-10-16.md); supply-chain policy and these backports remain unchanged.
-
 The October 18 hardening pass moved the braces AST guard into each walker so direct submodule imports receive the same limits as root APIs; actual micromatch and Expo signing callers resolve the reviewed patched copies. Fresh public registry metadata still lists node-forge 1.4.0 and braces 3.0.3 as latest, with neither advisory threshold version published. No advisory is waived.
 
 The full development audit also identified the legacy Drizzle loader's esbuild 0.18.20. A parent-scoped override selects the genuine published 0.25.12 already used directly by Drizzle. Source review confirms the legacy loader uses transformation APIs; sync/async TypeScript, source maps, real server CORS/Host controls and the Drizzle migration check verify compatibility. This removes the development-only moderate finding without altering the production audit gate. [Upstream advisory](https://github.com/advisories/GHSA-67mh-4wv8-2f99).

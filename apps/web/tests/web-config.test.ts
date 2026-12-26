@@ -66,7 +66,7 @@ test('production configuration requires live mode and fails before contacting a 
 test('the preview static files and page all match Proxy and are disabled in production', async () => {
   assert.equal(designPreviewEnabled('production'), false);
   assert.equal(designPreviewEnabled('development'), true);
-  assert.equal(isDesignPreviewPath('/design-preview-other'), false);
+  assert.equal(isDesignPreviewPath('/workflow-preview-other'), false);
   const environment = process.env.NODE_ENV;
   Reflect.set(process.env, 'NODE_ENV', 'production');
   try {
@@ -74,12 +74,9 @@ test('the preview static files and page all match Proxy and are disabled in prod
       '/workflow-preview',
       '/workflow-preview/fixture.png',
       '/workflow%2Dpreview',
-      '/design-preview',
-      '/design-preview/index.html',
-      '/design-preview/web-design-board.png',
-      '/design-preview/ios-design-board.png',
-      '/design-preview%2Findex.html',
-      '/design%2Dpreview/index.html',
+      '/workflow-preview/index.html',
+      '/workflow-preview%2Findex.html',
+      '/workflow%2Dpreview/index.html',
     ]) {
       assert.equal(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: path }), true);
       const response = await proxy(

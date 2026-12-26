@@ -4,13 +4,13 @@ The web app uses [Little hello authentication](little-hello-authentication.md), 
 
 ## Implemented safeguards
 
-- Reviewer UI and `/design-preview` are development-only. Proxy rejects the gallery, HTML and PNG assets before Clerk, including encoded path aliases; a production flag cannot re-enable them.
+- Reviewer UI and `/workflow-preview` are development-only. Proxy rejects the preview before Clerk, including encoded path aliases; a production flag cannot re-enable it.
 - Clerk runs for actual application routes. Its strict production Content Security Policy supplies a fresh nonce to dynamically rendered Next HTML. The configured API origin is the only added connection origin; embedding and unsafe evaluation are blocked. The SDK continues to own bot challenges, social sign-in and unsupported authentication factors. See [Clerk CSP guidance](https://clerk.com/docs/guides/secure/best-practices/csp-headers).
 - API destinations are validated before transmitting a bearer token. Remote HTTP, embedded credentials, query strings and fragments are rejected. Fetch omits cookies, refuses redirects and uses no browser cache or referrer. Production also rejects loopback API origins. Development permits HTTP only on loopback.
 - Custom authentication errors map known provider codes to fixed friendly copy. Unrecognized provider diagnostics stay out of the UI. Password recovery uses generic unknown-account copy while reporting real network/rate failures, and failed sign-out remains visible and retryable. Account error pages support the installed Next `retry` callback.
 - `/join` provides the browser fallback when an invitation app link opens without an installed mobile app. Clerk handles provider tickets; CareIQ never treats the ticket or an organization query as membership proof. Account switching retains only the current origin, safe entry path, provider ticket and known status. Authentication and required account tasks preserve only whitelisted internal destinations. A small session-storage hint contains only a constrained route, never tickets, tokens, passwords, codes or setup data.
 - Accepting a listed invitation requires a matching verified email. Its internal organization resume hint must match fresh API access before completing CareIQ enrollment. Pending, revoked or unassigned access cannot dispatch clinical requests. Approved owner setup and explicit clinical location assignment remain API-authoritative.
-- Exact `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` files bypass Clerk only for public association handling. Missing generated files return 404. Existing owner-generated files serve JSON with a one-hour cache; no signing IDs, certificates or association contents are fabricated. Start the web service from `apps/web` so its `public` directory is the configured app directory. See [mobile production readiness](mobile-production-readiness.md) for generation and actual device acceptance.
+- Exact `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` files bypass Clerk only for public association handling. Missing generated files return 404. Existing owner-generated files serve JSON with a one-hour cache; no signing IDs, certificates or association contents are fabricated. Start the web service from `apps/web` so its `public` directory is the configured app directory. See [app-link association files](#app-link-association-files) for generation.
 - Form labels are distinct from linked hints, password-manager and one-time-code attributes are preserved, and the help dialog restores keyboard focus. Setup and invitation retry payloads stay frozen after an uncertain submission; clinical screens conceal records when backgrounded and recheck access on return.
 
 ## Local checks and CI
@@ -47,6 +47,29 @@ pnpm --filter ./apps/web exec next build --webpack
 ```
 
 These values are fixtures, not credentials. Use the same environment when starting that isolated output, from `apps/web`, with `next start --hostname 127.0.0.1 --port 3103`. They must never be supplied to a deployed service. The separate output protects existing `.next` developer and `.next-local-review` review processes. Real production uses the owning environment's live application keys, HTTPS API and approved domain; the API still verifies authorized browser origins.
+
+## App-link association files
+
+`pnpm web:associations` prepares `apple-app-site-association` and `assetlinks.json` so that `/join` invitation links can open a native client. The native app lives outside this repository; only the website files are generated here. The command does not register apps, read signing keys, contact a domain or publish files, and it has no default identifiers.
+
+Supply real, registered values for the owned hostname:
+
+| Environment variable | Value | CLI flag |
+| --- | --- | --- |
+| `MOBILE_APPLE_TEAM_ID` | 10-character Apple Developer Team ID | `--team-id` |
+| `MOBILE_IOS_BUNDLE_ID` | Registered iOS bundle ID | `--bundle-id` |
+| `MOBILE_ANDROID_PACKAGE` | Registered Android package ID | `--package-id` |
+| `MOBILE_LINK_HOST` | Owned public hostname, without scheme, path, port or wildcard | `--link-host` |
+| `MOBILE_ANDROID_CERT_SHA256` | Comma-separated signing-certificate SHA-256 fingerprints | Repeat `--fingerprint` |
+
+Fingerprints are public certificate metadata. Include every certificate needed for current distribution and key rotation.
+
+```sh
+pnpm web:associations:check   # validate without reading or writing output
+pnpm web:associations         # write to apps/web/public/.well-known
+```
+
+Add `--output-dir <directory>` to `node scripts/generate-mobile-associations.mjs` to stage the files elsewhere for review. The generator keeps an existing file that differs. Both files match exactly `/join`, including its query parameters. Structural validation does not prove registration, certificate ownership or domain ownership; test real links on installed devices before release.
 
 ## Acceptance evidence
 

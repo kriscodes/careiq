@@ -27,9 +27,7 @@ export function isDesignPreviewPath(path: string): boolean {
   } catch {
     /* Invalid paths remain unavailable to the file server. */
   }
-  return ['/design-preview', '/workflow-preview'].some(
-    (prefix) => decoded === prefix || decoded.startsWith(`${prefix}/`),
-  );
+  return decoded === '/workflow-preview' || decoded.startsWith('/workflow-preview/');
 }
 export function designPreviewEnabled(environment: string | undefined): boolean {
   return environment !== 'production';
