@@ -39,11 +39,11 @@ Mobile is separated from the active checkout; no mobile install/build/test/previ
 | API | `PORT` | Listening port, default 3000; hosting providers may supply it. |
 | Web | `NEXT_PUBLIC_API_URL` | API origin, locally `http://localhost:3000`. |
 | Web | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Frontend/server Clerk configuration. |
-| Web | `NEXT_PUBLIC_INTERVIEW_MODE` | Reviewer bar and static architecture notes. Defaults on in local development unless exactly `false`; always disabled in production regardless of this flag. |
+| Web | `NEXT_PUBLIC_DEVELOPER_NOTES` | Developer notes bar and static architecture notes. Defaults on in local development unless exactly `false`; always disabled in production regardless of this flag. |
 
 Next.js embeds `NEXT_PUBLIC_*` values during the build. Rebuild after changing them. Configure Clerk domains and redirect URLs for the hosted web address. Keep secrets in ignored local files or hosting environment settings.
 
-The interview flag controls local reviewer tools. Production always disables the reviewer panel and design gallery. It is not a mock-data mode; application actions still use the configured API/database.
+The developer notes flag controls a local explanation panel. Production always disables the panel and the workflow preview. It is not a mock-data mode; application actions still use the configured API/database.
 
 ## Checks
 
@@ -95,7 +95,7 @@ If a deployed API logs `DEPTH_ZERO_SELF_SIGNED_CERT` after successfully building
 
 A successful build and startup followed by this certificate error points to database TLS configuration. Earlier repository-access or Node-version warnings are not the cause of this certificate error.
 
-## Interview demo acceptance
+## Demo acceptance
 
 1. Sign in and select Practice A.
 2. Create a synthetic patient; confirm the appointment dropdown includes that patient immediately.
@@ -104,9 +104,9 @@ A successful build and startup followed by this certificate error points to data
 5. Create B's data and switch back to A; confirm isolation in both directions.
 6. Repeat in the hosted environment and verify the runtime database role and RLS tests.
 
-The static architecture panel is implemented in the separate interview reviewer bar. It is labeled “Illustrated architecture — not live telemetry,” discloses that application actions save real records, and does not display patient payloads, credentials, or fabricated timings. Open it during the walkthrough to explain the flow; use tests and the A/B demonstration as separate evidence.
+The static architecture panel is implemented in the separate developer notes bar. It is labeled “Illustrated architecture — not live telemetry,” discloses that application actions save real records, and does not display patient payloads, credentials, or fabricated timings. Open it during the walkthrough to explain the flow; use tests and the A/B demonstration as separate evidence.
 
-The [v0.1 design specification](design/interview-v0.1.md) includes visual and keyboard acceptance checks. The [interview architecture notes](interview-architecture.md) map the explanation to source files and document scope limits. Browser-local timezone labels must match displayed and submitted appointment dates. Patient search and date navigation operate on the current practice's loaded records.
+The [v0.1 design specification](design/v0.1.md) includes visual and keyboard acceptance checks. The [architecture walkthrough](architecture-walkthrough.md) maps the explanation to source files and documents scope limits. Browser-local timezone labels must match displayed and submitted appointment dates. Patient search and date navigation operate on the current practice's loaded records.
 
 The security baseline adds admin/member authorization, durable clinical retry keys and append-only audit metadata. External EHR integrations and the documented delivery/storage/scanning/operating acceptance remain open. Local builds and unit tests do not establish production readiness or healthcare compliance.
 

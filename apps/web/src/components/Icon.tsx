@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export type InterviewIconName =
+export type IconName =
   | 'calendar'
   | 'users'
   | 'plus'
@@ -21,7 +21,7 @@ export type InterviewIconName =
   | 'bell'
   | 'shield'
   | 'chart';
-const paths: Record<InterviewIconName, string[]> = {
+const paths: Record<IconName, string[]> = {
   home: ['m3 10 9-7 9 7', 'M5 9v12h14V9M9 21v-7h6v7'],
   file: ['M6 3h8l4 4v14H6z', 'M14 3v5h4M9 12h6m-6 4h6'],
   settings: ['M9 4h6l1 3 3 1 1 6-3 2-1 4H8l-1-3-3-2V9l3-1z', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
@@ -46,7 +46,7 @@ const paths: Record<InterviewIconName, string[]> = {
   workflow: ['M3 3h6v6H3zM15 15h6v6h-6zM6 9v9h9M15 3h6v6h-6zM9 6h6'],
   check: ['m5 12 4 4L19 6'],
 };
-export function InterviewIcon({ name, style }: { name: InterviewIconName; style?: CSSProperties }) {
+export function Icon({ name, style }: { name: IconName; style?: CSSProperties }) {
   return (
     <svg
       className="cq-icon"

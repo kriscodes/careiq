@@ -1,8 +1,8 @@
-# Interview architecture notes
+# Architecture walkthrough
 
-This is the source-backed companion to **v0.1 — Interview Design**. The reviewer panel presents an illustrated request flow. It does not instrument requests, measure latency, expose payloads, or demonstrate isolation by itself.
+This is the source-backed companion to **v0.1 — Design**. The developer notes panel presents an illustrated request flow. It does not instrument requests, measure latency, expose payloads, or demonstrate isolation by itself.
 
-The scope is a complete, small workflow: authenticated staff select a practice, create/read patients, create/read appointments, and see persisted results isolated by practice. See the [design baseline](design/interview-v0.1.md), broader [architecture](architecture.md), and [development guide](development.md).
+The scope is a complete, small workflow: authenticated staff select a practice, create/read patients, create/read appointments, and see persisted results isolated by practice. See the [design baseline](design/v0.1.md), broader [architecture](architecture.md), and [development guide](development.md).
 
 ## The real request path
 
@@ -34,7 +34,7 @@ Clerk middleware verifies request authentication. The web workspace requests tok
 
 ## Implemented panel narrative
 
-`apps/web/src/components/InterviewNotes.tsx` defines the reviewer bar and the six static explanation steps. `PracticeWorkspace.tsx` opens them in `InterviewModal.tsx`. `apps/web/src/app/page.tsx` controls visibility through `NEXT_PUBLIC_INTERVIEW_MODE`: on by default in development unless `false`, always disabled in production, regardless of the flag. This flag changes presentation only.
+`apps/web/src/components/ArchitectureNotes.tsx` defines the developer notes bar and the six static explanation steps. `PracticeWorkspace.tsx` opens them in `Modal.tsx`. `apps/web/src/app/page.tsx` controls visibility through `NEXT_PUBLIC_DEVELOPER_NOTES`: on by default in development unless `false`, always disabled in production, regardless of the flag. This flag changes presentation only.
 
 | Step | Explanation | Source |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Clerk middleware verifies request authentication. The web workspace requests tok
 | 5. Isolated transaction | Drizzle executes inside a transaction with local `app.practice_id`. PostgreSQL policies restrict rows; relational constraints preserve patient/practice consistency. | `apps/api/src/db/with-tenant.ts`, `apps/api/drizzle/0013_tenant-context-empty.sql`, `apps/api/src/db/schema/appointments.ts` |
 | 6. Updated workspace | The API returns created/listed records or a controlled error. The UI updates only the current practice workspace. | API route handlers and web workspace components |
 
-The bar says **Interview demo · Developer notes** and **v0.1 — Interview Design · Outside the staff application**. The dialog is titled **Behind the front desk**, with **DEVELOPER NOTES · INTERVIEW DEMO** and **Illustrated architecture — not live telemetry**. It discloses that the running application saves real records and asks reviewers to use synthetic data. Do not label these steps as live events or add invented durations. Do not expose session tokens, credentials, database URLs, patient payloads, or full error objects in the notes.
+The bar says **Developer notes** and **v0.1 — Design · Outside the staff application**. The dialog is titled **Behind the front desk**, with **DEVELOPER NOTES** and **Illustrated architecture — not live telemetry**. It discloses that the running application saves real records and asks for synthetic data. Do not label these steps as live events or add invented durations. Do not expose session tokens, credentials, database URLs, patient payloads, or full error objects in the notes.
 
 ## Why these boundaries exist
 
@@ -81,12 +81,12 @@ The API assigns the practice ID. Appointment timestamps are stored with timezone
 | Appointments | Create/list; UI day/week navigation | Rescheduling/cancellation, provider availability, duration, conflict prevention, reminders |
 | Isolation | Tenant middleware, transaction context, RLS, composite patient relationship | Verify migrations and runtime role in each deployed environment |
 | Time | Timestamp persistence and browser-local presentation | Practice timezone, explicit ambiguous daylight-saving time handling |
-| Reviewer notes | Static, source-backed explanation | Sanitized live tracing or measured timings if a later design requires it |
+| Developer notes | Static, source-backed explanation | Sanitized live tracing or measured timings if a later design requires it |
 | Operations | Connectivity health check, safe pool recovery, sanitized logging and append-only clinical audit metadata | Forensic audit UI/triggers/archival, background jobs, EHR integrations and deployed operational controls |
 
 The UI must not offer actions or status transitions that have no corresponding API behavior. It must not imply that an open appointment time is conflict-free. “Scheduled” reflects the stored appointment status; it does not mean that a provider, room, or external calendar accepted the booking.
 
-## Local and interview runbook
+## Local runbook
 
 Use the full [development and deployment guide](development.md) for prerequisites and environment variables. The essential local sequence, from the repository root, is:
 
@@ -123,4 +123,4 @@ Type checks, lint, API unit tests, and the production build passed; signed-in br
 - [API architecture and versioning](decisions/011-api-architecture-and-versioning.md)
 - [Deployment and infrastructure](decisions/015-deployment-and-infrastructure-architecture.md)
 
-ADRs describe decisions and intended direction. Use the source mapping and explicit remaining-work table above when discussing what the interview slice actually implements.
+ADRs describe decisions and intended direction. Use the source mapping and explicit remaining-work table above when discussing what the v0.1 slice actually implements.

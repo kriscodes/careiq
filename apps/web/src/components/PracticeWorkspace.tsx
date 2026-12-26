@@ -36,11 +36,11 @@ import {
   type Appointment,
   type CreateAppointmentInput,
 } from '@/lib/api/appointments';
-import { dateFromKey, localDateKey, shiftDate, weekDates } from '@/lib/interview-dates';
-import { InterviewIcon as Icon } from './InterviewIcon';
-import { BookingForm, PatientForm, type BookingDraft } from './InterviewForms';
-import { InterviewModal } from './InterviewModal';
-import { InterviewArchitectureNotes, InterviewReviewerBar } from './InterviewNotes';
+import { dateFromKey, localDateKey, shiftDate, weekDates } from '@/lib/local-dates';
+import { Icon } from './Icon';
+import { BookingForm, PatientForm, type BookingDraft } from './PatientForms';
+import { Modal } from './Modal';
+import { ArchitectureNotes, DeveloperNotesBar } from './ArchitectureNotes';
 
 const fullName = (patient?: Patient) => (patient ? `${patient.firstName} ${patient.lastName}` : '');
 const initials = (patient?: Patient) =>
@@ -60,12 +60,12 @@ function Logo() {
 }
 
 export function PracticeWorkspace({
-  interviewMode = false,
+  showDeveloperNotes = false,
   initialView = 'entry',
   returnTo,
   intendedOrganizationId,
 }: {
-  interviewMode?: boolean;
+  showDeveloperNotes?: boolean;
   initialView?: AccessView;
   returnTo?: string;
   intendedOrganizationId?: string;
@@ -76,7 +76,7 @@ export function PracticeWorkspace({
   const [notesOpen, setNotesOpen] = useState(false);
   return (
     <div>
-      {interviewMode && <InterviewReviewerBar onOpen={() => setNotesOpen(true)} />}
+      {showDeveloperNotes && <DeveloperNotesBar onOpen={() => setNotesOpen(true)} />}
       {!isLoaded ? (
         <AuthScreen returnTo={returnTo} />
       ) : session?.currentTask ? (
@@ -130,16 +130,14 @@ export function PracticeWorkspace({
         </PracticeAccess>
       )}
       {notesOpen && (
-        <InterviewModal
+        <Modal
           title={t('access.copy.behind_the_front_desk')}
-          description={t(
-            'access.copy.architecture_notes_for_interview_reviewers_separate_from_the_staff_applica',
-          )}
+          description={t('access.copy.architecture_notes_separate_from_the_staff_application')}
           onClose={() => setNotesOpen(false)}
           developerNotes
         >
-          <InterviewArchitectureNotes />
-        </InterviewModal>
+          <ArchitectureNotes />
+        </Modal>
       )}
     </div>
   );
@@ -800,7 +798,7 @@ function PracticeData({
         )}
       </div>
       {modal && (
-        <InterviewModal
+        <Modal
           key={modal}
           title={
             modal === 'patient'
@@ -853,7 +851,7 @@ function PracticeData({
               }}
             />
           )}
-        </InterviewModal>
+        </Modal>
       )}
     </div>
   );

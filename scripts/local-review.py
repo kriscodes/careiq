@@ -353,7 +353,7 @@ def app_environment(name: str):
                             "CAREIQ_STAFF_ROLES": staff_roles, "CAREIQ_INVITATION_REDIRECT_URL": "http://localhost:3101/?invitations=1"})
     elif name == "web":
         environment.update({"NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": publishable, "CLERK_SECRET_KEY": secret,
-                            "NEXT_PUBLIC_API_URL": "http://localhost:3100", "NEXT_PUBLIC_INTERVIEW_MODE": "false",
+                            "NEXT_PUBLIC_API_URL": "http://localhost:3100", "NEXT_PUBLIC_DEVELOPER_NOTES": "false",
                             "CAREIQ_LOCAL_REVIEW_DIST_DIR": ".next-local-review"})
     elif name == "marketing":
         environment.update({"NEXT_PUBLIC_SITE_URL": "http://localhost:3102", "NEXT_PUBLIC_API_URL": "http://localhost:3100",

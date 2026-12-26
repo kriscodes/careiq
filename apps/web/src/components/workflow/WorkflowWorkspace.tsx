@@ -7,7 +7,7 @@ import { AppointmentPlanner } from './AppointmentPlanner';
 import { appointmentWeekDates } from '@/lib/appointment-calendar';
 import { practiceDateKey } from '@/lib/today-operations';
 import { loadWorkflowSchedule, loadWorkflowAvailability } from '@/lib/api/workflow';
-import { InterviewIcon } from '@/components/InterviewIcon';
+import { Icon } from '@/components/Icon';
 import Link from 'next/link';
 
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type FormEvent } from 'react';
@@ -38,7 +38,7 @@ import type { CommunicationsAdapter } from '@/lib/api/communications';
 import { WorkflowSetup } from './WorkflowSetup';
 import { FormsStudio } from './FormsStudio';
 import { StaffPaperwork } from './StaffPaperwork';
-import { InterviewModal } from '../InterviewModal';
+import { Modal } from '../Modal';
 import { useI18n } from '@/i18n/provider';
 import { ApplicationFrame } from './ApplicationFrame';
 import {
@@ -72,7 +72,7 @@ function FramedWorkspace({
 }) {
   return renderFrame(children, options);
 }
-type Modal = {
+type OpenModal = {
   initialScheduledAt?: string;
   initialProviderId?: string;
   initialDurationMinutes?: number;
@@ -300,7 +300,7 @@ export function WorkflowWorkspace({
   const [secureFileUrl, setSecureFileUrl] = useState('');
   const [localPatientLink, setLocalPatientLink] = useState('');
   const [tab, setTab] = useState('Readiness');
-  const [modal, setModal] = useState<Modal | null>(null);
+  const [modal, setModal] = useState<OpenModal | null>(null);
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<WorkflowActivity[]>([]);
   const [requirementAction, setRequirementAction] = useState<{
@@ -951,7 +951,7 @@ export function WorkflowWorkspace({
       }
     }
   }
-  function chooseRequirementAction(next: Modal) {
+  function chooseRequirementAction(next: OpenModal) {
     closeRequirementActions();
     setModal(next);
   }
@@ -2161,7 +2161,7 @@ export function WorkflowWorkspace({
         {toast && <span>✓ {localizeNotice(t, toast)}</span>}
       </div>
       {snapshot && requirementAction && (
-        <InterviewModal
+        <Modal
           title={
             requirementAction.requirement.labelSnapshot ??
             requirementAction.requirement.label ??
@@ -2389,10 +2389,10 @@ export function WorkflowWorkspace({
               </button>
             </footer>
           </div>
-        </InterviewModal>
+        </Modal>
       )}
       {snapshot && selectedDocument && (
-        <InterviewModal
+        <Modal
           title={selectedDocument.title ?? t('workflow.text.document')}
           description={t('workflow.document.historyDescription', {
             patient: patientName(
@@ -2580,10 +2580,10 @@ export function WorkflowWorkspace({
               )}
             </div>
           </div>
-        </InterviewModal>
+        </Modal>
       )}
       {snapshot && selectedTemplate && (
-        <InterviewModal
+        <Modal
           title={selectedTemplate.name ?? selectedTemplate.title ?? t('workflow.text.template')}
           description={t('workflow.text.publishedVersionsArePreservedEditsCreateANewDraft')}
           busy={busy}
@@ -2686,7 +2686,7 @@ export function WorkflowWorkspace({
               )}
             </div>
           </div>
-        </InterviewModal>
+        </Modal>
       )}
       {snapshot && modal && (
         <WorkflowForm
@@ -2877,7 +2877,7 @@ function WorkflowForm({
   onClose,
   adapter,
 }: {
-  modal: Modal;
+  modal: OpenModal;
   snapshot: WorkflowSnapshot;
   date: string;
   onSubmit: (values: Values, file: File | null, key: string) => Promise<void>;
@@ -3033,7 +3033,7 @@ function WorkflowForm({
       ))}
     </Field>
   );
-  const titles: Record<Modal['kind'], string> = {
+  const titles: Record<OpenModal['kind'], string> = {
     patient: m.patient ? t('workflow.text.aLittleUpdate') : t('workflow.text.aNewFaceAWarmWelcome'),
     booking: m.appointment ? t('workflow.text.updateThisAppointment') : t('workflow.booking.title'),
     upload: m.document ? t('workflow.text.aFreshVersion') : t('workflow.text.addADocument'),
@@ -3050,7 +3050,7 @@ function WorkflowForm({
     reconcile: t('workflow.text.updateThisVisitSChecklist'),
     evidence: t('workflow.text.useAnExistingDocumentMessage'),
   };
-  const descriptions: Partial<Record<Modal['kind'], string>> = {
+  const descriptions: Partial<Record<OpenModal['kind'], string>> = {
     booking: t('workflow.booking.description'),
     upload: t('workflow.text.pdfJPEGOrPNGUpTo10MBFilesAreCheckedBeforeStaffCanReviewThem'),
     review: t(
@@ -3162,7 +3162,7 @@ function WorkflowForm({
       : schema?.fields) ??
     [];
   return (
-    <InterviewModal
+    <Modal
       className={m.kind === 'booking' ? 'wf-booking-dialog' : undefined}
       title={titles[m.kind]}
       description={
@@ -3277,7 +3277,7 @@ function WorkflowForm({
                 aria-label={t('workflow.booking.appointmentTime')}
               >
                 <div className="wf-booking-schedule-heading">
-                  <InterviewIcon name="calendar" />
+                  <Icon name="calendar" />
                   <h3>{t('workflow.booking.appointmentTime')}</h3>
                 </div>
                 <div className="wf-form-grid wf-booking-time-grid">
@@ -3291,7 +3291,7 @@ function WorkflowForm({
                   onClick={() => void availability()}
                   disabled={availabilityBusy || !values.providerId}
                 >
-                  <InterviewIcon name="clock" />
+                  <Icon name="clock" />
                   <span>
                     {availabilityBusy ? (
                       <AccessLoading label={t('workflow.text.checkingAvailability')} inline />
@@ -3301,7 +3301,7 @@ function WorkflowForm({
                       t('workflow.booking.checkAvailability')
                     )}
                   </span>
-                  <InterviewIcon name="arrow" />
+                  <Icon name="arrow" />
                 </button>
                 {availabilityChecked && !slots.length && (
                   <p className="wf-muted" role="status">
@@ -3817,7 +3817,7 @@ function WorkflowForm({
           </button>
         </footer>
       </form>
-    </InterviewModal>
+    </Modal>
   );
 }
 

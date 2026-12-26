@@ -17,7 +17,7 @@ import {
 } from '@/lib/api/insurance';
 import { patientName, type WorkflowSnapshot } from '@/lib/api/workflow';
 import { instantFromLocal } from '@/lib/workflow-dates';
-import { InterviewModal } from '../InterviewModal';
+import { Modal } from '../Modal';
 import { ManagerActivity } from './ManagerActivity';
 
 type Editor = { kind: 'create' | 'evidence' | 'follow_up' | 'coverage'; correctionId?: string };
@@ -713,7 +713,7 @@ export function InsuranceWorkspace({
         />
       )}
       {selectedId && (
-        <InterviewModal
+        <Modal
           title={selected?.patientName ?? tr('caseDetails')}
           description={
             selected ? `${selected.payerName} · ${stamp(selected.scheduledAt)}` : tr('queueHint')
@@ -918,7 +918,7 @@ export function InsuranceWorkspace({
               </>
             )}
           </div>
-        </InterviewModal>
+        </Modal>
       )}
       {editor && (
         <InsuranceEditor
@@ -1141,7 +1141,7 @@ function InsuranceEditor({
       !cases.some((record) => record.appointmentId === item.id),
   );
   return (
-    <InterviewModal
+    <Modal
       title={tr(
         editor.correctionId
           ? 'correctEvidence'
@@ -1311,6 +1311,6 @@ function InsuranceEditor({
           </button>
         </footer>
       </form>
-    </InterviewModal>
+    </Modal>
   );
 }

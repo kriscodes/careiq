@@ -4,7 +4,7 @@ import { AccessLoading } from '@/components/access/AccessLoading';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useI18n } from '@/i18n/provider';
-import { InterviewIcon } from '@/components/InterviewIcon';
+import { Icon } from '@/components/Icon';
 import {
   patientName as workflowPatientName,
   type Lookup,
@@ -339,7 +339,7 @@ export function AppointmentPlanner({
               onClick={() => navigate(shiftAppointmentDate(date, -7))}
               disabled={busy}
             >
-              <InterviewIcon name="chevron-left" />
+              <Icon name="chevron-left" />
             </button>
             <button
               type="button"
@@ -348,7 +348,7 @@ export function AppointmentPlanner({
               onClick={() => navigate(shiftAppointmentDate(date, 7))}
               disabled={busy}
             >
-              <InterviewIcon name="chevron-right" />
+              <Icon name="chevron-right" />
             </button>
           </div>
           <div>
@@ -412,7 +412,7 @@ export function AppointmentPlanner({
                 setAvailableProvider(providerId || (providers.length === 1 ? providers[0].id : ''));
               }}
             >
-              <InterviewIcon name="clock" />
+              <Icon name="clock" />
               {text.findTime}
             </button>
           )}
@@ -575,7 +575,7 @@ export function AppointmentPlanner({
                 <div className="wf-planner-scroll">
                   <div className="wf-planner-week-header">
                     <div className="wf-planner-time-corner">
-                      <InterviewIcon name="clock" />
+                      <Icon name="clock" />
                     </div>
                     {dates.map((day) => (
                       <div key={day} data-today={day === today}>
@@ -663,7 +663,7 @@ export function AppointmentPlanner({
                     ))}
                     {weekAppointments.length === 0 && (
                       <div className="wf-planner-empty">
-                        <InterviewIcon name="calendar" />
+                        <Icon name="calendar" />
                         <h3>{providerId ? text.emptyProvider : text.empty}</h3>
                         {canBook && onCheckAvailability && <p>{text.emptyHint}</p>}
                       </div>
@@ -716,7 +716,7 @@ export function AppointmentPlanner({
                                   : ''}
                               </small>
                             </span>
-                            <InterviewIcon name="chevron-right" />
+                            <Icon name="chevron-right" />
                           </button>
                         ))
                       ) : (
@@ -751,7 +751,7 @@ export function AppointmentPlanner({
               </div>
             </div>
             <p className="wf-planner-hint">
-              <InterviewIcon name="calendar" />
+              <Icon name="calendar" />
               {text.selectedHint}
             </p>
           </>

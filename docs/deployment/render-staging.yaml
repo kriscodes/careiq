@@ -141,5 +141,5 @@ projects:
                 value: https://api-staging.careiqlabs.com
               - key: NEXT_PUBLIC_CAREIQ_AUTH_PROVIDERS
                 value: ''
-              - key: NEXT_PUBLIC_INTERVIEW_MODE
+              - key: NEXT_PUBLIC_DEVELOPER_NOTES
                 value: 'false'

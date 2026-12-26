@@ -3,7 +3,7 @@
 import { useI18n } from '@/i18n/provider';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 
-type InterviewModalProps = {
+type ModalProps = {
   title: string;
   description: string;
   children: ReactNode;
@@ -13,7 +13,7 @@ type InterviewModalProps = {
   className?: string;
 };
 
-export function InterviewModal({
+export function Modal({
   title,
   description,
   children,
@@ -21,7 +21,7 @@ export function InterviewModal({
   busy = false,
   developerNotes = false,
   className = '',
-}: InterviewModalProps) {
+}: ModalProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -85,7 +85,7 @@ export function InterviewModal({
       <header className="cq-modal-head">
         <div>
           {developerNotes && (
-            <p className="cq-form-note">{t('access.copy.developer_notes_interview_demo')}</p>
+            <p className="cq-form-note">{t('access.copy.developer_notes_heading')}</p>
           )}
           <h2 id={`${id}-title`}>{title}</h2>
           <p id={`${id}-description`}>{description}</p>

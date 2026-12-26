@@ -13,7 +13,7 @@ import {
   type RefObject,
   type InputHTMLAttributes,
 } from 'react';
-import { InterviewIcon, type InterviewIconName } from '../InterviewIcon';
+import { Icon, type IconName } from '../Icon';
 import { studioInsightsConfiguredOrigin } from '../../../../../packages/studio-insights/collector';
 
 export function AccessHeading({
@@ -23,7 +23,7 @@ export function AccessHeading({
 }: {
   title: string;
   children?: ReactNode;
-  mark?: InterviewIconName;
+  mark?: IconName;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -33,7 +33,7 @@ export function AccessHeading({
     <>
       {mark && (
         <div className="cq-a-mark">
-          <InterviewIcon name={mark} />
+          <Icon name={mark} />
         </div>
       )}
       <h1 ref={heading} tabIndex={-1}>
@@ -108,7 +108,7 @@ export function AccessShell({
               {[t('access.copy.practice'), t('access.copy.location'), t('access.copy.review')].map(
                 (name, index) => (
                   <li key={name} aria-current={step === index + 1 ? 'step' : undefined}>
-                    <span>{step > index + 1 ? <InterviewIcon name="check" /> : index + 1}</span>
+                    <span>{step > index + 1 ? <Icon name="check" /> : index + 1}</span>
                     <div>
                       <strong>{name}</strong>
                       <small>

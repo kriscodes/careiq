@@ -25,9 +25,9 @@ October 6 implementation, included in the unreleased PR #10 branch:
 
 ## 0.1.0 — 2026-10-03
 
-**Interview baseline · Initial SDLC release · Synthetic/demo use only**
+**First baseline · Initial SDLC release · Synthetic/demo use only**
 
-Establishes the first versioned CareIQ interview demo: sign-in and practice selection, patient creation/search, and appointment creation/listing with day/week navigation. Includes the API/database security hardening merged before this baseline. Production authentication, remaining hosted security acceptance and operating controls are still open.
+Establishes the first versioned CareIQ demo: sign-in and practice selection, patient creation/search, and appointment creation/listing with day/week navigation. Includes the API/database security hardening merged before this baseline. Production authentication, remaining hosted security acceptance and operating controls are still open.
 
 - [Full version notes](docs/releases/0.1.0.md)
 - [GitHub release](https://github.com/kriscodes/careiq/releases/tag/v0.1.0)

@@ -18,7 +18,7 @@ import {
   type SenderReadiness,
 } from '@/lib/api/communications';
 import { patientName, type WorkflowSnapshot } from '@/lib/api/workflow';
-import { InterviewModal } from '../InterviewModal';
+import { Modal } from '../Modal';
 import { communicationText } from './communication-i18n';
 import './communications.css';
 
@@ -541,7 +541,7 @@ export function CommunicationsWorkspace({
         </>
       )}
       {selectedId && (
-        <InterviewModal
+        <Modal
           title={tr('open')}
           description={
             detail ? `${name(detail.patientId)} · ${tr(detail.purpose)}` : tr('deliverySeparate')
@@ -661,7 +661,7 @@ export function CommunicationsWorkspace({
               </>
             )}
           </div>
-        </InterviewModal>
+        </Modal>
       )}
       {endpointEditor && (
         <CommunicationEndpointEditor
@@ -888,7 +888,7 @@ function PatientMessageComposer({
     }
   }
   return (
-    <InterviewModal
+    <Modal
       title={tr(review ? 'reviewTitle' : 'send')}
       description={tr('boundRecipient')}
       onClose={() => !busy && onClose()}
@@ -1124,7 +1124,7 @@ function PatientMessageComposer({
           )
         )}
       </form>
-    </InterviewModal>
+    </Modal>
   );
 }
 function ReminderPolicyEditor({
@@ -1375,7 +1375,7 @@ function CommunicationEndpointEditor({
     }
   }
   return (
-    <InterviewModal
+    <Modal
       title={tr(endpoint ? 'editPermissions' : 'confirmDestination')}
       description={`${patientName(patient, locale)} · ${tr('verificationHint')}`}
       onClose={() => !busy && onClose()}
@@ -1480,6 +1480,6 @@ function CommunicationEndpointEditor({
           )}
         </button>
       </form>
-    </InterviewModal>
+    </Modal>
   );
 }

@@ -44,7 +44,7 @@ test('production HTML carries matching Clerk/Next nonce directives and safe tran
     expect(headers['cache-control']).toContain('no-store');
     const html = await response.text();
     expect(html).toContain(`nonce="${nonce}"`);
-    expect(html).not.toContain('Interview reviewer');
+    expect(html).not.toContain('cq-reviewer-bar');
     nonces.push(nonce!);
   }
   expect(nonces[0]).not.toBe(nonces[1]);

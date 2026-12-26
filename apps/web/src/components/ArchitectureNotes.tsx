@@ -1,39 +1,39 @@
 'use client';
 import { useI18n } from '@/i18n/provider';
 import { localizeAccessText } from '@/components/access/display';
-import { InterviewIcon } from './InterviewIcon';
+import { Icon } from './Icon';
 
-export const INTERVIEW_DESIGN_VERSION = 'v0.1 — Interview Design';
+export const DESIGN_VERSION = 'v0.1 — Design';
 
-export function InterviewReviewerBar({ onOpen }: { onOpen: () => void }) {
+export function DeveloperNotesBar({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();
   return (
     <aside
       className="cq-reviewer-bar"
-      aria-label={t('access.copy.interview_reviewer_tools_separate_from_the_application')}
+      aria-label={t('access.copy.developer_notes_separate_from_the_application')}
     >
       <div className="cq-reviewer-intro">
         <span className="cq-reviewer-icon">
-          <InterviewIcon name="code" />
+          <Icon name="code" />
         </span>
         <div>
-          <strong>{t('access.copy.interview_demo_developer_notes')}</strong>
+          <strong>{t('access.copy.developer_notes')}</strong>
           <p>
             {t('access.notes.outside', {
-              version: localizeAccessText(t, INTERVIEW_DESIGN_VERSION),
+              version: localizeAccessText(t, DESIGN_VERSION),
             })}
           </p>
         </div>
       </div>
       <button className="cq-button cq-reviewer-button" onClick={onOpen}>
-        <InterviewIcon name="workflow" />
+        <Icon name="workflow" />
         {t('access.copy.architecture_notes')}
       </button>
     </aside>
   );
 }
 
-export function InterviewArchitectureNotes() {
+export function ArchitectureNotes() {
   const { t, formatNumber } = useI18n();
   const steps = [
     [
@@ -71,11 +71,7 @@ export function InterviewArchitectureNotes() {
     <div className="cq-notes-body">
       <div className="cq-notes-notice">
         <strong>{t('access.copy.illustrated_architecture_not_live_telemetry')}</strong>
-        <p>
-          {t(
-            'access.copy.this_panel_is_for_interview_reviewers_it_explains_the_implementation_witho',
-          )}
-        </p>
+        <p>{t('access.copy.this_panel_explains_the_implementation_without')}</p>
       </div>
       <ol className="cq-flow-steps">
         {steps.map(([title, technology, description], index) => (
@@ -96,7 +92,7 @@ export function InterviewArchitectureNotes() {
           )}
         </p>
         <br />
-        <InterviewIcon name="code" />
+        <Icon name="code" />
         <span>
           {t(
             'access.copy.this_slice_implements_patient_and_appointment_creation_listing_it_does_not',
