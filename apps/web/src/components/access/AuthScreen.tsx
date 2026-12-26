@@ -2,7 +2,7 @@
 
 import { AccessLoading } from '@/components/access/AccessLoading';
 
-import { useI18n } from '@/i18n/provider';
+import { I18nProvider, useI18n } from '@/i18n/provider';
 import Link from 'next/link';
 import {
   ClerkFailed,
@@ -55,6 +55,19 @@ function check(result: Result) {
   }
 }
 
+// One same-tab Next.js navigation only. Keep the email out of URLs and storage.
+// Never carry passwords or codes across forms.
+let nextEmail: { address: string; destination: string; mode: 'signin' | 'signup' } | undefined;
+function passEmail(address: string, destination: string, mode: 'signin' | 'signup') {
+  const draft = { address, destination, mode };
+  nextEmail = draft;
+  window.setTimeout(() => {
+    if (nextEmail === draft) {
+      nextEmail = undefined;
+    }
+  }, 15_000);
+}
+
 type AuthScreenProps = {
   initialMode?: 'signin' | 'signup' | 'forgot';
   returnTo?: string;
@@ -63,7 +76,7 @@ type AuthScreenProps = {
   expired?: boolean;
 };
 
-function AuthLoading({ failed = false }: { failed?: boolean }) {
+function AuthLoading({ failed = false, patient }: { failed?: boolean; patient: boolean }) {
   const { t } = useI18n();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -75,7 +88,7 @@ function AuthLoading({ failed = false }: { failed?: boolean }) {
   }, [failed]);
   const retryable = failed || slow;
   return (
-    <AccessShell centered>
+    <AccessShell centered auth={patient ? 'patient' : 'staff'}>
       {retryable ? (
         <>
           <AccessHeading title={t('access.auth.unavailableTitle')} />
@@ -94,37 +107,40 @@ function AuthLoading({ failed = false }: { failed?: boolean }) {
 }
 
 export function AuthScreen(props: AuthScreenProps) {
+  const patient = safeDestination(props.returnTo).startsWith('/patient-paperwork');
+
   // Server auth state can be loaded before the browser SDK. Mounting its form early
   // captures unloaded resource proxies, whose status cannot advance after a request.
-  return (
+  const screen = (
     <>
       <ClerkLoading>
-        <AuthLoading />
+        <AuthLoading patient={patient} />
       </ClerkLoading>
       <ClerkFailed>
-        <AuthLoading failed />
+        <AuthLoading patient={patient} failed />
       </ClerkFailed>
       <ClerkLoaded>
-        <LoadedAuthScreen {...props} />
+        <LoadedAuthScreen {...props} patient={patient} />
       </ClerkLoaded>
     </>
   );
+  return patient ? <I18nProvider scope="patient">{screen}</I18nProvider> : screen;
 }
 
 function LoadedAuthScreen({
+  patient,
   initialMode = 'signin',
   returnTo,
   invitation = false,
   invitationComplete = false,
   expired = false,
-}: AuthScreenProps) {
+}: AuthScreenProps & { patient: boolean }) {
   const { t, formatNumber } = useI18n();
   const { isLoaded, isSignedIn } = useAuth();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const [mode, setMode] = useState<Mode>(invitation ? 'provider' : initialMode);
   const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -178,6 +194,11 @@ function LoadedAuthScreen({
         setMode('provider');
         return;
       }
+      const draft = nextEmail;
+      nextEmail = undefined;
+      if (!expired && draft?.mode === initialMode && draft.destination === destination) {
+        setEmail(draft.address);
+      }
       if (signupFlow && signUp.id && signUp.status !== 'complete') {
         setEmail(signUp.emailAddress || '');
         setMode(signUp.unverifiedFields.includes('email_address') ? 'verify' : 'provider');
@@ -210,7 +231,17 @@ function LoadedAuthScreen({
         }
       }
     });
-  }, [isLoaded, isSignedIn, invitation, signupFlow, signIn, signUp]);
+  }, [
+    isLoaded,
+    isSignedIn,
+    invitation,
+    signupFlow,
+    signIn,
+    signUp,
+    initialMode,
+    destination,
+    expired,
+  ]);
 
   const switchMode = (next: Mode) => {
     setError('');
@@ -227,6 +258,13 @@ function LoadedAuthScreen({
         verificationCodePrepared(recoveryAlternative, signIn.secondFactorVerification),
       );
       switchMode('mfa');
+    } else if (mode === 'verify') {
+      void run(async () => {
+        check(await signUp.reset());
+        switchMode('signup');
+      });
+    } else if (mode === 'resetcode') {
+      switchMode('forgot');
     } else {
       switchMode(initialMode);
     }
@@ -388,30 +426,13 @@ function LoadedAuthScreen({
         await advanceSignIn();
       } else if (mode === 'signup') {
         const address = String(fields.get('email')).trim();
-        const fullName = String(fields.get('name') || '').trim();
         setEmail(address);
-        setName(fullName);
         check(
           await signUp.password({
             emailAddress: address,
             password: String(fields.get('password')),
           }),
         );
-        // Only send name attributes when this Clerk instance accepts them.
-        const allowed = [...signUp.requiredFields, ...signUp.optionalFields];
-        if (
-          signUp.status !== 'complete' &&
-          fullName &&
-          (allowed.includes('first_name') || allowed.includes('last_name'))
-        ) {
-          const [firstName, ...rest] = fullName.split(/\s+/);
-          check(
-            await signUp.update({
-              ...(allowed.includes('first_name') ? { firstName } : {}),
-              ...(allowed.includes('last_name') ? { lastName: rest.join(' ') } : {}),
-            }),
-          );
-        }
         await advanceSignUp();
       } else if (mode === 'verify') {
         check(await signUp.verifications.verifyEmailCode({ code: String(fields.get('code')) }));
@@ -482,12 +503,17 @@ function LoadedAuthScreen({
   const needsCode = mode === 'mfa' && ['phone_code', 'email_code'].includes(mfa) && !mfaPrepared;
   const titles: Record<Mode, [string, string]> = {
     signin: [
-      expired ? t('access.copy.sign_in_again') : t('access.auth.goodToSeeYou'),
+      expired
+        ? t('access.copy.sign_in_again')
+        : t(patient ? 'access.auth.patientTitle' : 'access.auth.signInTitle'),
       expired
         ? t('access.copy.your_session_has_expired_sign_in_to_continue')
-        : t('access.auth.roomToCareStartsHere'),
+        : t(patient ? 'access.auth.patientGuide' : 'access.auth.signInGuide'),
     ],
-    signup: [t('access.auth.aLittleHello'), t('access.auth.createAccountOneStep')],
+    signup: [
+      t('access.auth.signUpTitle'),
+      t(patient ? 'access.auth.patientGuide' : 'access.auth.signUpGuide'),
+    ],
     verify: [
       t('access.copy.check_your_email'),
       t('access.auth.sentVerification', {
@@ -541,7 +567,7 @@ function LoadedAuthScreen({
   const loading = busy;
   if (isLoaded && isSignedIn && invitation && !invitationComplete) {
     return (
-      <AccessShell centered>
+      <AccessShell centered auth={patient ? 'patient' : 'staff'}>
         <AccessHeading title={t('access.copy.join_your_team')} mark="users">
           {t('access.copy.continue_with_the_email_address_that_received_this_invitation')}
         </AccessHeading>
@@ -564,7 +590,7 @@ function LoadedAuthScreen({
   }
   if (isLoaded && isSignedIn && expired) {
     return (
-      <AccessShell centered>
+      <AccessShell centered auth={patient ? 'patient' : 'staff'}>
         <AccessHeading title={t('access.copy.sign_in_again')}>
           {t('access.copy.your_session_needs_to_be_refreshed_before_you_can_reopen_careiq')}
         </AccessHeading>
@@ -576,19 +602,21 @@ function LoadedAuthScreen({
   }
   if (!isLoaded || isSignedIn) {
     return (
-      <AccessShell centered>
+      <AccessShell centered auth={patient ? 'patient' : 'staff'}>
         <AccessLoading label={t('access.copy.opening_careiq')} panel />
       </AccessShell>
     );
   }
   return (
-    <AccessShell centered>
+    <AccessShell centered auth={patient ? 'patient' : 'staff'}>
       {!['signin', 'signup', 'provider'].includes(mode) && (
         <button className="cq-a-link cq-a-back" type="button" disabled={loading} onClick={goBack}>
           ←{' '}
           {mode === 'recovery' && recoveryAlternative
             ? t('access.copy.back_to_verification')
-            : t('access.copy.back')}
+            : mode === 'verify' || mode === 'resetcode'
+              ? t('access.copy.use_a_different_email')
+              : t('access.copy.back')}
         </button>
       )}
       <AccessHeading
@@ -623,35 +651,21 @@ function LoadedAuthScreen({
         </div>
       )}
       {mode === 'provider' ? (
-        <>
-          <div className="cq-a-provider">
-            {!invitation && signupFlow ? (
-              <SignUp
-                routing="hash"
-                forceRedirectUrl={destination}
-                signInUrl={`/sign-in?returnTo=${encodeURIComponent(destination)}`}
-              />
-            ) : (
-              <SignIn
-                routing="hash"
-                forceRedirectUrl={destination}
-                signUpUrl={`/sign-up?returnTo=${encodeURIComponent(destination)}`}
-              />
-            )}
-          </div>
-          {!invitation && (
-            <p className="cq-a-under">
-              <Link
-                href={`${signupFlow ? '/sign-in' : '/sign-up'}?returnTo=${encodeURIComponent(destination)}`}
-                className="cq-a-link"
-              >
-                {signupFlow
-                  ? t('access.copy.already_have_an_account_sign_in')
-                  : t('access.copy.create_an_account')}
-              </Link>
-            </p>
+        <div className="cq-a-provider">
+          {!invitation && signupFlow ? (
+            <SignUp
+              routing="hash"
+              forceRedirectUrl={destination}
+              signInUrl={`/sign-in?returnTo=${encodeURIComponent(destination)}`}
+            />
+          ) : (
+            <SignIn
+              routing="hash"
+              forceRedirectUrl={destination}
+              signUpUrl={`/sign-up?returnTo=${encodeURIComponent(destination)}`}
+            />
           )}
-        </>
+        </div>
       ) : mode === 'resetdone' ? (
         <button
           className="cq-a-primary"
@@ -680,38 +694,37 @@ function LoadedAuthScreen({
         </>
       ) : (
         <form
+          key={mode}
           className="cq-a-form"
           onSubmit={submit}
           aria-busy={loading}
           aria-describedby={error ? 'cq-access-error' : undefined}
         >
           <fieldset disabled={loading}>
-            {mode === 'signup' && (
-              <AccessField
-                name="name"
-                label={t('access.copy.full_name_optional')}
-                autoComplete="name"
-                defaultValue={name}
-                maxLength={120}
-                placeholder={t('access.copy.alex_morgan')}
-              />
-            )}
             {['signin', 'signup', 'forgot'].includes(mode) && (
               <AccessField
-                label={
-                  mode === 'signup' ? t('access.copy.work_email') : t('access.copy.email_address')
-                }
+                label={t(
+                  patient || mode === 'forgot' ? 'access.auth.email' : 'access.auth.staffEmail',
+                )}
                 name="email"
                 type="email"
                 required
                 autoComplete={mode === 'signin' ? 'username' : 'email'}
-                defaultValue={email}
-                placeholder={t('access.copy.you_practice_com')}
+                value={email}
+                onChange={(event) => setEmail(event.currentTarget.value)}
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={t(
+                  patient || mode === 'forgot'
+                    ? 'access.auth.personalExample'
+                    : 'access.copy.you_practice_com',
+                )}
               />
             )}
             {(mode === 'signin' || mode === 'signup') && (
               <AccessPassword
                 creating={mode === 'signup'}
+                label={mode === 'signup' ? t('access.auth.createPassword') : undefined}
                 action={
                   mode === 'signin' ? (
                     <button
@@ -719,7 +732,7 @@ function LoadedAuthScreen({
                       type="button"
                       onClick={() => switchMode('forgot')}
                     >
-                      {t('access.copy.forgot_password')}
+                      {t('access.auth.forgot')}
                     </button>
                   ) : undefined
                 }
@@ -759,9 +772,9 @@ function LoadedAuthScreen({
               {loading ? (
                 <AccessLoading label={t('access.copy.one_moment')} inline />
               ) : mode === 'signin' ? (
-                t('access.copy.sign_in')
+                t('access.auth.signIn')
               ) : mode === 'signup' ? (
-                t('access.copy.create_account')
+                t('access.auth.continueVerification')
               ) : mode === 'forgot' ? (
                 t('access.copy.send_reset_code')
               ) : mode === 'reset' ? (
@@ -788,21 +801,6 @@ function LoadedAuthScreen({
               ? t('access.auth.resendCountdown', { seconds: formatNumber(cooldown) })
               : t('access.copy.resend_code')}
           </button>
-          {mode === 'verify' && (
-            <button
-              className="cq-a-link"
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void run(async () => {
-                  check(await signUp.reset());
-                  switchMode('signup');
-                })
-              }
-            >
-              {t('access.copy.use_a_different_email')}
-            </button>
-          )}
         </div>
       )}
       {(mode === 'mfa' || mode === 'recovery') && (
@@ -837,40 +835,26 @@ function LoadedAuthScreen({
             ))}
         </div>
       )}
-      {mode === 'signin' && (
-        <>
-          <p className="cq-a-under">
-            {t('access.copy.new_to_careiq')}{' '}
-            <Link
-              className="cq-a-link"
-              href={`/sign-up?returnTo=${encodeURIComponent(destination)}`}
-            >
-              {t('access.copy.create_an_account')}
-            </Link>
-          </p>
-          <button
-            className="cq-a-link cq-a-other"
-            type="button"
-            onClick={() => switchMode('provider')}
-          >
-            {t('access.auth.otherWaysToSignIn')} <span aria-hidden="true">⌄</span>
-          </button>
-        </>
-      )}
-      {mode === 'signup' && (
-        <button
-          className="cq-a-link cq-a-other"
-          type="button"
-          onClick={() => switchMode('provider')}
-        >
-          {t('access.auth.otherWaysToCreateAccount')} <span aria-hidden="true">⌄</span>
-        </button>
-      )}
-      {mode === 'signup' && (
+      {(mode === 'signin' || mode === 'signup') && (
         <p className="cq-a-under">
-          {t('access.copy.already_have_an_account')}{' '}
-          <Link className="cq-a-link" href={`/sign-in?returnTo=${encodeURIComponent(destination)}`}>
-            {t('access.copy.sign_in')}
+          {t(signupFlow ? 'access.copy.already_have_an_account' : 'access.copy.new_to_careiq')}{' '}
+          <Link
+            className="cq-a-link"
+            href={
+              (signupFlow ? '/sign-in' : '/sign-up') +
+              '?returnTo=' +
+              encodeURIComponent(destination)
+            }
+            aria-disabled={loading}
+            onNavigate={(event) => {
+              if (locked.current) {
+                event.preventDefault();
+                return;
+              }
+              passEmail(email, destination, signupFlow ? 'signin' : 'signup');
+            }}
+          >
+            {t(signupFlow ? 'access.auth.signIn' : 'access.auth.signUpTitle')}
           </Link>
         </p>
       )}

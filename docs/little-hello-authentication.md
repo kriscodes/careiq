@@ -16,9 +16,19 @@ The custom buttons support Google, Microsoft and Apple through the installed Cle
 NEXT_PUBLIC_CAREIQ_AUTH_PROVIDERS=google
 ```
 
-This public build-time allowlist accepts `google,microsoft,apple`, removes duplicates and ignores unrecognized names. An empty value shows no direct provider buttons. “Other ways to sign in” and “Other ways to create an account” retain Clerk's configured methods. Invitation redemption stays in the provider-owned invitation flow rather than offering an unrelated new social signup.
+This public build-time allowlist accepts `google,microsoft,apple`, removes duplicates and ignores unrecognized names. An empty value shows no direct provider buttons. Sign-in and signup show configured providers directly above the email form. The local review uses Google. Clerk still handles callback, challenge and invitation screens. Before a future release, confirm the target allowlist includes every supported social connection.
 
 Callbacks return through the existing sign-in/sign-up hash route and required session tasks. Return destinations are clamped to approved application routes. Changing this variable requires a rebuild and does not enable a connection in Clerk. This implementation did not change hosted provider settings.
+
+## Local sign-in review
+
+Open [staff sign-in](http://localhost:3101/sign-in), [create an account](http://localhost:3101/sign-up), or [patient paperwork](http://localhost:3101/patient-paperwork). Use email and password for the five QA identities. The Google button uses the identity chosen at Google. The staff and patient forms have distinct guidance, help text and return destinations in English and Spanish.
+
+- Account links carry the email in memory during a same-tab transition. A fresh load starts clean unless Clerk has a pending verification. Passwords and codes stay on their own forms. The eight-character hint tracks length only. Clerk validates the password.
+- When no practice is linked, check the displayed email, switch accounts, review invitations or deliberately start setup. Existing memberships remain selectable. A required organization task stays with Clerk, and CareIQ still checks founder eligibility before practice creation.
+- An empty patient library offers an account switch that preserves the requested copy. A patient still needs verified access. An empty list alone cannot establish that a different address is correct.
+
+Local browser coverage includes the running Next.js forms without submitting credentials, plus isolated tests for verification, recovery, social redirects and membership states. Use the [manual acceptance walkthrough](qa-auth-manual-checks.md) for real passwords, codes and delivery. Complete a separate Google return with an unlinked account to verify the hosted session task.
 
 ## User types and authority
 

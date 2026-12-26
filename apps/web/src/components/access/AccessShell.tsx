@@ -50,6 +50,7 @@ export function AccessShell({
   wide = false,
   account,
   centered = false,
+  auth,
   embedded = false,
   showAnalyticsPreference = true,
 }: {
@@ -58,6 +59,7 @@ export function AccessShell({
   wide?: boolean;
   account?: ReactNode;
   centered?: boolean;
+  auth?: 'staff' | 'patient';
   embedded?: boolean;
   showAnalyticsPreference?: boolean;
 }) {
@@ -67,6 +69,7 @@ export function AccessShell({
   const Content = embedded ? 'section' : 'main';
   return (
     <div
+      data-auth={auth}
       className={`cq-access ${embedded ? 'cq-access-embedded' : ''} ${step ? 'cq-access-setup' : ''} ${centered ? 'cq-access-centered' : ''}`}
     >
       {!embedded && (
@@ -91,7 +94,7 @@ export function AccessShell({
               type="button"
               onClick={() => help.current?.showModal()}
             >
-              {t('access.auth.needAHand')}
+              {t(auth ? 'access.auth.help' : 'access.auth.needAHand')}
             </button>
           </div>
         </header>
@@ -181,19 +184,29 @@ export function AccessShell({
         >
           <div>
             <header>
-              <h2 id="cq-help-title">{t('access.copy.a_little_help_getting_started')}</h2>
+              <h2 id="cq-help-title">
+                {t(auth ? 'access.auth.helpTitle' : 'access.copy.a_little_help_getting_started')}
+              </h2>
               <button type="button" className="cq-a-link" onClick={() => help.current?.close()}>
                 {t('access.copy.close')}
               </button>
             </header>
             <p>
               {t(
-                'access.copy.for_practice_access_contact_your_practice_owner_for_account_or_new_practic',
+                auth === 'patient'
+                  ? 'access.auth.patientHelp'
+                  : auth
+                    ? 'access.auth.staffHelp'
+                    : 'access.copy.for_practice_access_contact_your_practice_owner_for_account_or_new_practic',
               )}
             </p>
             <div className="cq-a-note">
               {t(
-                'access.copy.an_invitation_may_use_a_different_email_sign_in_with_the_address_it_was_se',
+                auth === 'patient'
+                  ? 'access.auth.patientTip'
+                  : auth
+                    ? 'access.auth.staffTip'
+                    : 'access.copy.an_invitation_may_use_a_different_email_sign_in_with_the_address_it_was_se',
               )}
             </div>
             <button type="button" className="cq-a-secondary" onClick={() => help.current?.close()}>
@@ -255,28 +268,31 @@ export function AccessPassword({
   const { t } = useI18n();
   const label = providedLabel || t('access.copy.password');
   const [visible, setVisible] = useState(false);
+  // Show length feedback only. Clerk evaluates the configured password policy.
+  const [longEnough, setLongEnough] = useState(false);
+  const showLength = creating && name !== 'confirm';
+  const id = 'cq-a-' + name;
   return (
     <div className="cq-a-field">
-      <div className="cq-a-field-head">
-        <label htmlFor={`cq-a-${name}`}>{label}</label>
-        {action}
-      </div>
+      <label htmlFor={id}>{label}</label>
       <div className="cq-a-password">
         <input
           className="cq-a-input"
-          id={`cq-a-${name}`}
+          id={id}
+          aria-describedby={showLength ? id + '-length' : undefined}
+          onChange={
+            showLength ? (event) => setLongEnough(event.currentTarget.value.length >= 8) : undefined
+          }
           name={name}
           required
           type={visible ? 'text' : 'password'}
           autoComplete={creating ? 'new-password' : 'current-password'}
-          placeholder={
-            creating ? t('access.copy.create_a_password') : t('access.copy.enter_your_password')
-          }
+          placeholder={creating ? undefined : t('access.copy.enter_your_password')}
         />
         <button
           type="button"
           aria-label={t(visible ? 'access.auth.hidePassword' : 'access.auth.showPassword', {
-            label,
+            label: creating && name === 'password' ? t('access.copy.password') : label,
           })}
           aria-pressed={visible}
           onClick={() => setVisible((value) => !value)}
@@ -284,8 +300,16 @@ export function AccessPassword({
           {visible ? t('access.copy.hide') : t('access.copy.show')}
         </button>
       </div>
-      {creating && (
-        <small>{t('access.copy.your_password_must_meet_the_requirements_for_your_account')}</small>
+      {action && <div className="cq-a-recover">{action}</div>}
+      {showLength && (
+        <small
+          id={id + '-length'}
+          aria-live="polite"
+          className={longEnough ? 'cq-a-length-met' : undefined}
+        >
+          {longEnough && '✓ '}
+          {t('access.auth.passwordLength')}
+        </small>
       )}
     </div>
   );
