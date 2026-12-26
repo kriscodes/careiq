@@ -34,9 +34,34 @@
       "count": 1
     }
   },
-  "apps/api/src/services/workflow.service.ts": {
+  "apps/api/src/services/workflow/patient-session.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 2
+    }
+  },
+  "apps/api/src/services/workflow/records.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "apps/api/src/services/workflow/requests.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "apps/api/src/services/workflow/requirements.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "apps/api/src/services/workflow/snapshot.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "apps/api/src/services/workflow/templates.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
     }
   },
   "apps/api/src/workflow/forms.ts": {
