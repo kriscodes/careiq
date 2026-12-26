@@ -25,7 +25,6 @@ import {
   loadWorkflowAvailability,
   loadWorkflowSchedule,
   normalizeSnapshot,
-  patientName as recordPatientName,
 } from '@/lib/api/workflow';
 import {
   type ApplicationFrameOptions,
@@ -37,31 +36,35 @@ import {
 import { appointmentWeekDates } from '@/lib/appointment-calendar';
 import { practiceDateKey } from '@/lib/today-operations';
 import { instantFromLocal } from '@/lib/workflow-dates';
-import { Modal } from '../Modal';
 import { ApplicationFrame } from './ApplicationFrame';
 import { AppointmentPlanner } from './AppointmentPlanner';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
 import { FormsStudio } from './FormsStudio';
 import { InsuranceWorkspace } from './InsuranceWorkspace';
 import { NotificationBell, NotificationInbox } from './NotificationInbox';
-import { StaffPaperwork } from './StaffPaperwork';
 import { type TodayFilter, TodayOperations } from './TodayOperations';
-import { WorkflowSetup } from './WorkflowSetup';
-import { communicationText } from './communication-i18n';
-import {
-  WorkflowInputError,
-  workflowActivity,
-  workflowDate,
-  workflowStatus,
-} from './workflow-i18n';
-import { RequestCards } from './workspace/RequestCards';
-import { Badge, Empty, ReadinessStrip, WorkflowMoreButton } from './workspace/WorkspaceParts';
+import { WorkflowInputError } from './workflow-i18n';
+import { DocumentDialog } from './workspace/DocumentDialog';
+import { DocumentList } from './workspace/DocumentList';
+import { DocumentsView } from './workspace/DocumentsView';
+import { PatientProfile } from './workspace/PatientProfile';
+import { PatientsView } from './workspace/PatientsView';
+import { RequirementActionsDialog } from './workspace/RequirementActionsDialog';
+import { TemplateDialog } from './workspace/TemplateDialog';
+import { TemplatesView } from './workspace/TemplatesView';
+import { VisitDetails } from './workspace/VisitDetails';
+import { WorkItemList } from './workspace/WorkItemList';
+import { WorkspaceHeader } from './workspace/WorkspaceHeader';
+import { Empty, WorkflowMoreButton } from './workspace/WorkspaceParts';
+import { useRecordLabels } from './workspace/use-record-labels';
 import { WorkflowForm } from './workspace/forms/WorkflowForm';
 import {
   type OpenModal,
+  type PermissionCheck,
+  type RequirementContext,
   type Values,
   docVersion,
-  documentState,
+  requirementDocument,
   localInput,
   permitsView,
 } from './workspace/workspace-model';
@@ -116,17 +119,8 @@ export function WorkflowWorkspace({
   renderFrame?: ApplicationPageFrame;
   onWorkspaceViewChange?: (view: WorkspaceView) => void;
 }) {
-  const { t, locale, direction, formatNumber, uiError } = useI18n();
-  const navLabel = (value: View) =>
-    value === 'Communications' || value === 'Notifications'
-      ? communicationText(locale, value.toLowerCase())
-      : t(`workflow.navigation.${value.toLowerCase()}`);
+  const { t, locale, direction, uiError } = useI18n();
   const [notificationsVersion, setNotificationsVersion] = useState(0);
-  const pretty = (value?: string | null) => workflowStatus(locale, value);
-  const dateTime = (value: string | null | undefined, zone: string, date = false) =>
-    workflowDate(locale, value, zone, date);
-  const patientName = (patient?: Parameters<typeof recordPatientName>[0]) =>
-    patient ? recordPatientName(patient) : t('workflow.labels.patientUnavailable');
   const [view, setView] = useState<View>(initialView ?? 'Today');
   const [navigationCollapsed, setNavigationCollapsed] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
@@ -168,10 +162,7 @@ export function WorkflowWorkspace({
   const [modal, setModal] = useState<OpenModal | null>(null);
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<WorkflowActivity[]>([]);
-  const [requirementAction, setRequirementAction] = useState<{
-    appointment: WorkflowAppointment;
-    requirement: Requirement;
-  } | null>(null);
+  const [requirementAction, setRequirementAction] = useState<RequirementContext | null>(null);
   const [requirementLoading, setRequirementLoading] = useState(false);
   const requirementSelection = useRef(0);
   const dateResolved = useRef(!!adapter.preview);
@@ -622,19 +613,13 @@ export function WorkflowWorkspace({
     setStudioOpen(true);
     setNavigationCollapsed(true);
   }
-  const can = (action: string, record?: WorkflowRecord) =>
-    allowed(record, action, snapshot?.capabilities);
+  const can: PermissionCheck = (action, record) => allowed(record, action, snapshot?.capabilities);
   const patient = snapshot?.patients.find((p) => p.id === patientId);
   const appointment = snapshot?.appointments.find((a) => a.id === appointmentId);
   const selectedDocument = snapshot?.documents.find((d) => d.id === documentId);
   const selectedTemplate = snapshot?.templates.find((t) => t.id === templateId);
   const zone = snapshot?.timeZone ?? 'UTC';
-  const matchingPatients =
-    snapshot?.patients.filter((p) =>
-      `${patientName(p)} ${p.email ?? ''} ${p.phone ?? ''}`
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-    ) ?? [];
+  const { patientName } = useRecordLabels();
   const docs = (snapshot?.documents ?? []).filter(
     (d) =>
       (view !== 'Patients' || d.patientId === patientId) &&
@@ -735,43 +720,13 @@ export function WorkflowWorkspace({
     setRequirementAction(null);
     setRequirementLoading(false);
   }
-  function requirementDocument(context: {
-    appointment: WorkflowAppointment;
-    requirement: Requirement;
-  }) {
-    const req = context.requirement;
-    const evidence = req.progressState === 'satisfied' ? req.selectedEvidence : null;
-    const versionId =
-      evidence?.documentVersionId ??
-      req.candidateVersionId ??
-      req.evidenceVersionId ??
-      req.documentVersionId;
-    const id = evidence?.documentId ?? (evidence ? undefined : req.candidateDocumentId);
-    const documents = (snapshot?.documents ?? []).filter(
-      (doc) =>
-        doc.patientId === context.appointment.patientId &&
-        doc.documentTypeId === req.documentTypeId,
-    );
-    const document = id
-      ? documents.find((doc) => doc.id === id)
-      : versionId
-        ? documents.find((doc) => docVersion(doc, versionId))
-        : adapter.preview && documents.length === 1
-          ? documents[0]
-          : undefined;
-    return {
-      document,
-      documentId: id ?? document?.id,
-      versionId: versionId ?? (adapter.preview && document ? docVersion(document)?.id : undefined),
-    };
-  }
   async function openRequirementActions(visit: WorkflowAppointment, req: Requirement) {
     const context = { appointment: visit, requirement: req };
     const selection = ++requirementSelection.current;
     setError('');
     setSecureFileUrl('');
     setRequirementAction(context);
-    const target = requirementDocument(context);
+    const target = requirementDocument(context, snapshot?.documents ?? [], adapter.preview);
     if (!can('documentsRead') || !target.documentId) {
       return;
     }
@@ -820,40 +775,6 @@ export function WorkflowWorkspace({
     closeRequirementActions();
     setModal(next);
   }
-  const requirementTarget = requirementAction ? requirementDocument(requirementAction) : null;
-  const requirementFile =
-    requirementTarget?.document && requirementTarget.versionId
-      ? docVersion(requirementTarget.document, requirementTarget.versionId)
-      : undefined;
-  const requirementActive =
-    !!requirementAction &&
-    !['cancelled', 'completed', 'no_show'].includes(requirementAction.appointment.status) &&
-    !['retired', 'superseded'].includes(requirementAction.requirement.lifecycleState ?? '');
-  const requirementWaived =
-    requirementAction?.requirement.progressState === 'waived' ||
-    requirementAction?.requirement.lifecycleState === 'waived';
-  const requirementCanReview =
-    requirementActive &&
-    !requirementWaived &&
-    can('documentsRead') &&
-    can('document.review') &&
-    requirementFile?.status === 'available' &&
-    requirementTarget?.document?.currentVersionId === requirementFile.id &&
-    !requirementTarget?.document?.archivedAt;
-  const existingRequirementRequest = requirementAction
-    ? snapshot?.requests.find(
-        (request) =>
-          request.patientId === requirementAction.appointment.patientId &&
-          ['open', 'partially_completed'].includes(request.state ?? request.status) &&
-          request.items?.some((item) => item.requirementId === requirementAction.requirement.id),
-      )
-    : undefined;
-  const hasRequirementActions = (req: Requirement) =>
-    can('documentsRead') ||
-    can('document.upload') ||
-    can('request.send') ||
-    can('requirement.waive', req) ||
-    can('document.review');
   function localInstant(value: string, zone: string) {
     try {
       return instantFromLocal(value, zone);
@@ -1157,253 +1078,72 @@ export function WorkflowWorkspace({
             : t('workflow.text.changesSaved'),
     );
   }
-  function documentsList(records: WorkflowDocument[]) {
-    return records.length ? (
-      <div className="wf-records">
-        {records.map((doc) => (
-          <div className="wf-document-row" key={doc.id}>
-            <button
-              className="wf-record-main"
-              onClick={() => {
-                setError('');
-                setSecureFileUrl('');
-                setDocumentId(doc.id);
-              }}
-            >
-              <span className="wf-file-icon" aria-hidden="true">
-                ▤
-              </span>
-              <span>
-                <strong>{doc.title ?? doc.name ?? t('workflow.text.document')}</strong>
-                <small>
-                  {patientName(snapshot?.patients.find((p) => p.id === doc.patientId))} ·{' '}
-                  {docVersion(doc)?.originalFilename ??
-                    docVersion(doc)?.fileName ??
-                    t('workflow.text.preparedDocument')}
-                </small>
-              </span>
-            </button>
-            <Badge
-              tone={
-                documentState(doc) === 'rejected'
-                  ? 'attention'
-                  : documentState(doc) === 'accepted'
-                    ? 'success'
-                    : 'neutral'
-              }
-            >
-              {pretty(documentState(doc))}
-            </Badge>
-            <button
-              className="wf-link"
-              onClick={() => {
-                setError('');
-                setSecureFileUrl('');
-                setDocumentId(doc.id);
-              }}
-            >
-              {t('workflow.text.open')}
-              <span aria-hidden="true">↗</span>
-            </button>
-          </div>
-        ))}
-      </div>
-    ) : (
-      <Empty title={t('workflow.text.aClearDocumentTray')}>
-        {t('workflow.text.documentsWillAppearHereWhenTheyReUploadedOrPrepared')}
-      </Empty>
+  function openDocument(id: string) {
+    setError('');
+    setSecureFileUrl('');
+    setDocumentId(id);
+  }
+  function openPatientTab(id: string, nextTab: string) {
+    openPatient(id);
+    setTab(nextTab);
+    closeRequirementActions();
+  }
+  function changeVisitStatus(visit: WorkflowAppointment, status: string) {
+    void quickAction(
+      `appointments/${visit.id}/status`,
+      { status },
+      visit,
+      t('workflow.text.visitStatusUpdated'),
     );
   }
 
+  const documentList = (
+    <>
+      <DocumentList documents={docs} patients={snapshot?.patients ?? []} onOpen={openDocument} />
+      {moreButton('documents')}
+    </>
+  );
   const visitDetails = snapshot ? (
     <aside className="wf-detail-panel">
       {appointment ? (
-        <>
-          <div className="wf-section-head">
-            <h2>{t('workflow.text.visitDetails')}</h2>
-            <button
-              aria-label={t('workflow.text.closeAppointmentDetails')}
-              className="wf-link"
-              onClick={() => setAppointmentId(null)}
-            >
-              ×
-            </button>
-          </div>
-          <h3>
-            {patientName(
-              snapshot.patients.find((p) => p.id === appointment.patientId) ?? appointment.patient,
-            )}
-          </h3>
-          <p>{dateTime(appointment.scheduledAt, zone, true)}</p>
-          <ReadinessStrip appointment={appointment} />
-          {appointment.requirements?.map((req) => (
-            <div className="wf-check-row" key={req.id}>
-              <span aria-hidden="true">
-                {['satisfied', 'waived'].includes(req.progressState ?? '') ? '✓' : '○'}
-              </span>
-              <div>
-                <strong>{req.labelSnapshot ?? req.label ?? req.name}</strong>
-                <small>{pretty(req.progressState ?? req.state ?? req.status)}</small>
-              </div>
-              {hasRequirementActions(req) && (
-                <button
-                  className="wf-link"
-                  aria-label={t('workflow.labels.actionsFor', {
-                    document:
-                      req.labelSnapshot ??
-                      req.label ??
-                      req.name ??
-                      t('workflow.text.visitDocument'),
-                  })}
-                  aria-haspopup="dialog"
-                  disabled={busy}
-                  onClick={() => void openRequirementActions(appointment, req)}
-                >
-                  {t('workflow.text.actions')}
-                  <span aria-hidden="true">→</span>
-                </button>
-              )}
-            </div>
-          ))}
-          <div className="wf-actions wf-detail-actions">
-            {can('requirementsManage') && (
-              <button
-                className="wf-button"
-                onClick={() => setModal({ kind: 'reconcile', appointment })}
-              >
-                {t('workflow.text.updateChecklist')}
-              </button>
-            )}
-            <button className="wf-button" onClick={() => openPatient(appointment.patientId)}>
-              {t('workflow.text.viewPatient')}
-            </button>
-            {can('appointment.update', appointment) &&
-              !['cancelled', 'completed', 'no_show'].includes(appointment.status) && (
-                <>
-                  <button
-                    className="wf-button"
-                    onClick={() => setModal({ kind: 'booking', appointment })}
-                  >
-                    {t(
-                      view === 'Schedule'
-                        ? 'workflow.today.reschedule'
-                        : 'workflow.text.editAppointment',
-                    )}
-                  </button>
-                  <label className="wf-field">
-                    {t('workflow.text.visitStatus')}
-                    <select
-                      value={appointment.status}
-                      disabled={busy}
-                      onChange={(e) =>
-                        void quickAction(
-                          `appointments/${appointment.id}/status`,
-                          { status: e.target.value },
-                          appointment,
-                          t('workflow.text.visitStatusUpdated'),
-                        )
-                      }
-                    >
-                      {Array.from(
-                        new Set([
-                          appointment.status,
-                          ...((
-                            {
-                              scheduled: ['confirmed', 'checked_in', 'no_show'],
-                              confirmed: ['checked_in', 'no_show'],
-                              checked_in: ['in_progress'],
-                              in_progress: ['completed'],
-                            } as Record<string, string[]>
-                          )[appointment.status] ?? []),
-                        ]),
-                      ).map((status) => (
-                        <option key={status} value={status}>
-                          {pretty(status)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {['scheduled', 'confirmed'].includes(appointment.status) && (
-                    <button
-                      className="wf-link wf-danger"
-                      onClick={() => setModal({ kind: 'cancel', appointment })}
-                    >
-                      {t('workflow.text.cancelAppointment')}
-                    </button>
-                  )}
-                </>
-              )}
-          </div>
-        </>
+        <VisitDetails
+          appointment={appointment}
+          patients={snapshot.patients}
+          zone={zone}
+          inSchedule={view === 'Schedule'}
+          busy={busy}
+          can={can}
+          onClose={() => setAppointmentId(null)}
+          onOpenRequirement={(visit, req) => void openRequirementActions(visit, req)}
+          onOpenPatient={openPatient}
+          onOpenModal={setModal}
+          onStatusChange={changeVisitStatus}
+        />
       ) : (
-        <>
-          <div className="wf-section-head">
-            <h2>{t('workflow.text.aLittleAttention')}</h2>
-            <Badge>
-              {formatNumber(
-                snapshot.summary?.openWorkItems ??
-                  snapshot.workItems.filter((w) => w.state !== 'completed').length,
-              )}
-            </Badge>
-          </div>
-          {snapshot.workItems
-            .filter((w) => !['completed', 'cancelled'].includes(w.state ?? w.status ?? ''))
-            .map((work) => (
-              <article className="wf-task" key={work.id}>
-                <Badge tone={work.priority === 'high' ? 'attention' : 'neutral'}>
-                  {pretty(work.kind)}
-                </Badge>
-                <h3>
-                  {adapter.preview && work.title === 'Review Alex’s insurance card'
-                    ? t('workflow.demo.reviewInsurance')
-                    : adapter.preview && work.title === 'Collect Sam’s consent'
-                      ? t('workflow.demo.collectConsent')
-                      : (work.title ?? pretty(work.kind))}
-                </h3>
-                <p>{patientName(snapshot.patients.find((p) => p.id === work.patientId))}</p>
-                <button
-                  className="wf-link"
-                  onClick={() => {
-                    if (work.documentId) {
-                      navigate('Documents');
-                      setDocumentId(work.documentId);
-                    } else if (work.patientId) {
-                      openPatient(work.patientId);
-                    }
-                  }}
-                >
-                  {t('workflow.text.takeALook')}
-                </button>
-                {can('workManage') && currentUserId && (
-                  <button
-                    className="wf-link"
-                    disabled={busy}
-                    onClick={() =>
-                      void quickAction(
-                        `work-items/${work.id}/assignment`,
-                        {
-                          assigneeUserId:
-                            work.assigneeUserId === currentUserId ? null : currentUserId,
-                        },
-                        work,
-                        t('workflow.text.workAssignmentUpdated'),
-                      )
-                    }
-                  >
-                    {work.assigneeUserId === currentUserId
-                      ? t('workflow.text.removeMyAssignment')
-                      : t('workflow.text.assignToMe')}
-                  </button>
-                )}
-              </article>
-            ))}
-          {!snapshot.workItems.length && (
-            <Empty title={t('workflow.text.youReAllCaughtUp')}>
-              {t('workflow.text.newWorkWillAppearHereAsItArrives')}
-            </Empty>
-          )}
-          {moreButton('workItems')}
-        </>
+        <WorkItemList
+          snapshot={snapshot}
+          preview={adapter.preview}
+          currentUserId={currentUserId}
+          busy={busy}
+          can={can}
+          onOpen={(work) => {
+            if (work.documentId) {
+              navigate('Documents');
+              setDocumentId(work.documentId);
+            } else if (work.patientId) {
+              openPatient(work.patientId);
+            }
+          }}
+          onAssign={(work, assigneeUserId) =>
+            void quickAction(
+              `work-items/${work.id}/assignment`,
+              { assigneeUserId },
+              work,
+              t('workflow.text.workAssignmentUpdated'),
+            )
+          }
+          more={moreButton('workItems')}
+        />
       )}
     </aside>
   ) : null;
@@ -1411,66 +1151,13 @@ export function WorkflowWorkspace({
   const content = (
     <>
       {!studioOpen && (
-        <div className="wf-page-head">
-          <div>
-            <p className="wf-eyebrow">
-              {view === 'Manager' || view === 'Insurance'
-                ? t(`workflow.navigation.${view.toLowerCase()}`)
-                : t('workflow.text.yourFRONTDESKINFOCUS')}
-            </p>
-            <h1>
-              {view === 'Communications' || view === 'Notifications'
-                ? navLabel(view)
-                : view === 'Manager'
-                  ? t('workflow.insurance.managerTitle')
-                  : view === 'Insurance'
-                    ? t('workflow.insurance.queue')
-                    : view === 'Today'
-                      ? t('workflow.navigation.today')
-                      : view === 'Schedule'
-                        ? t('workflow.navigation.schedule')
-                        : view === 'Patients'
-                          ? patient
-                            ? patientName(patient)
-                            : t('workflow.text.peopleFirstAlways')
-                          : view === 'Documents'
-                            ? t('workflow.text.paperworkInItsPlace')
-                            : t('workflow.text.aHeadStartOnTheDetails')}
-            </h1>
-            <p>
-              {view === 'Communications' || view === 'Notifications'
-                ? communicationText(locale, `${view.toLowerCase()}Hint`)
-                : view === 'Manager'
-                  ? t('workflow.insurance.managerSubtitle')
-                  : view === 'Insurance'
-                    ? t('workflow.insurance.queueHint')
-                    : view === 'Today'
-                      ? t('workflow.today.subtitle')
-                      : view === 'Schedule'
-                        ? t('workflow.today.plannerSubtitle')
-                        : view === 'Patients'
-                          ? t('workflow.text.theRightDetailsReadyWhenYouNeedThem')
-                          : view === 'Documents'
-                            ? t('workflow.text.collectReviewAndKeepEveryVersionConnected')
-                            : t('workflow.text.reusableFormsForAMoreFamiliarWelcome')}
-            </p>
-          </div>
-          <div className="wf-actions">
-            {can('patient.create') && (
-              <button className="wf-button" onClick={() => setModal({ kind: 'patient' })}>
-                {t('workflow.text.newPatient')}
-              </button>
-            )}
-            {can('appointment.create') && (
-              <button
-                className="wf-button wf-primary"
-                onClick={() => setModal({ kind: 'booking', patientId: patient?.id })}
-              >
-                {t('workflow.text.bookAppointment')}
-              </button>
-            )}
-          </div>
-        </div>
+        <WorkspaceHeader
+          view={view}
+          patient={patient}
+          can={can}
+          onNewPatient={() => setModal({ kind: 'patient' })}
+          onBook={() => setModal({ kind: 'booking', patientId: patient?.id })}
+        />
       )}
       {loading && snapshot && (
         <AccessLoading label={t('workflow.text.updatingYourFrontDesk')} inline announce />
@@ -1573,14 +1260,7 @@ export function WorkflowWorkspace({
               refreshing={loading}
               onSelect={(visit) => setAppointmentId(visit.id)}
               canUpdate={(visit) => can('appointment.update', visit)}
-              onAdvance={(visit, status) =>
-                void quickAction(
-                  `appointments/${visit.id}/status`,
-                  { status },
-                  visit,
-                  t('workflow.text.visitStatusUpdated'),
-                )
-              }
+              onAdvance={changeVisitStatus}
               onRefresh={() => setReload((value) => value + 1)}
               details={visitDetails}
               more={moreButton('appointments')}
@@ -1641,296 +1321,59 @@ export function WorkflowWorkspace({
             </>
           )}
           {view === 'Patients' && (
-            <>
-              <div className="wf-toolbar">
-                <label className="wf-search">
-                  {t('workflow.text.findAPatient')}
-                  <input
-                    type="search"
-                    placeholder={t('workflow.text.searchPatientsByNameEmailOrPhone')}
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setPatientId(null);
+            <PatientsView
+              patients={snapshot.patients}
+              search={search}
+              onSearch={(value) => {
+                setSearch(value);
+                setPatientId(null);
+              }}
+              onSelect={(id) => {
+                setPatientId(id);
+                setTab('Readiness');
+              }}
+              onShowAll={() => setPatientId(null)}
+              more={moreButton('patients')}
+              profile={
+                patient && (
+                  <PatientProfile
+                    patient={patient}
+                    snapshot={snapshot}
+                    adapter={adapter}
+                    tab={tab}
+                    filter={filter}
+                    activity={activity}
+                    busy={busy}
+                    can={can}
+                    documentList={documentList}
+                    onTab={(name) => {
+                      setTab(name);
+                      setDocumentId(null);
+                      setFilter('all');
                     }}
+                    onFilter={setFilter}
+                    onOpenModal={setModal}
+                    onOpenRequirement={(visit, req) => void openRequirementActions(visit, req)}
+                    onRequestAction={(path, body, record, message) =>
+                      void quickAction(path, body, record, message)
+                    }
+                    onChanged={() => setReload((value) => value + 1)}
                   />
-                </label>
-                {patient && (
-                  <button className="wf-link" onClick={() => setPatientId(null)}>
-                    {t('workflow.text.allPatients')}
-                  </button>
-                )}
-              </div>
-              {!patient ? (
-                <div className="wf-records">
-                  {matchingPatients.length ? (
-                    matchingPatients.map((person) => (
-                      <button
-                        className="wf-patient-row"
-                        key={person.id}
-                        onClick={() => {
-                          setPatientId(person.id);
-                          setTab('Readiness');
-                        }}
-                      >
-                        <span className="wf-avatar">
-                          {person.firstName[0]}
-                          {person.lastName[0]}
-                        </span>
-                        <span>
-                          <strong>{patientName(person)}</strong>
-                          <small>
-                            {person.email ?? person.phone ?? t('workflow.text.noContactDetails')}
-                          </small>
-                        </span>
-                        <span className="wf-muted">{t('workflow.text.viewProfile')}</span>
-                      </button>
-                    ))
-                  ) : (
-                    <Empty title={t('workflow.text.noPatientsFound')}>
-                      {t('workflow.text.tryAnotherSearchOrCreateANewPatient')}
-                    </Empty>
-                  )}
-                  {moreButton('patients')}
-                </div>
-              ) : (
-                <>
-                  <div className="wf-profile-head">
-                    <span className="wf-avatar">
-                      {patient.firstName[0]}
-                      {patient.lastName[0]}
-                    </span>
-                    <div>
-                      <h2>{patientName(patient)}</h2>
-                      <p>
-                        {patient.email ?? t('workflow.text.noEmail')} ·{' '}
-                        {patient.phone ?? t('workflow.text.noPhone')}
-                      </p>
-                    </div>
-                    <div className="wf-actions">
-                      {can('patient.update', patient) && (
-                        <button
-                          className="wf-button"
-                          onClick={() => setModal({ kind: 'patient', patient })}
-                        >
-                          {t('workflow.text.editContact')}
-                        </button>
-                      )}
-                      {can('document.upload') && (
-                        <button
-                          className="wf-button"
-                          onClick={() => setModal({ kind: 'upload', patientId: patient.id })}
-                        >
-                          {t('workflow.text.uploadDocument')}
-                        </button>
-                      )}
-                      {can('request.send') && (
-                        <button
-                          className="wf-button wf-primary"
-                          onClick={() => setModal({ kind: 'request', patientId: patient.id })}
-                        >
-                          {t('workflow.text.requestDocuments')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="wf-filters" aria-label={t('workflow.text.patientSections')}>
-                    {[
-                      'Readiness',
-                      'Documents',
-                      'Requests',
-                      ...(can('activity.read') ? ['Activity'] : []),
-                    ].map((name) => (
-                      <button
-                        key={name}
-                        aria-pressed={tab === name}
-                        onClick={() => {
-                          setTab(name);
-                          setDocumentId(null);
-                          setFilter('all');
-                        }}
-                      >
-                        {t(`workflow.navigation.${name.toLowerCase()}`)}
-                      </button>
-                    ))}
-                  </div>
-                  {tab === 'Readiness' &&
-                    (snapshot.appointments.filter(
-                      (a) =>
-                        a.patientId === patient.id &&
-                        !['cancelled', 'completed'].includes(a.status),
-                    ).length ? (
-                      snapshot.appointments
-                        .filter(
-                          (a) =>
-                            a.patientId === patient.id &&
-                            !['cancelled', 'completed'].includes(a.status),
-                        )
-                        .map((visit) => (
-                          <section className="wf-readiness-section" key={visit.id}>
-                            <div className="wf-section-head">
-                              <h2>
-                                {dateTime(visit.scheduledAt, zone, true)} ·{' '}
-                                {visit.reason ?? t('workflow.text.appointment')}
-                              </h2>
-                              <Badge>{pretty(visit.status)}</Badge>
-                            </div>
-                            <ReadinessStrip appointment={visit} />
-                            {visit.requirements?.map((req) => (
-                              <div className="wf-check-row" key={req.id}>
-                                <span aria-hidden="true">
-                                  {['satisfied', 'waived'].includes(req.progressState ?? '')
-                                    ? '✓'
-                                    : '○'}
-                                </span>
-                                <div>
-                                  <strong>{req.labelSnapshot ?? req.label}</strong>
-                                  <small>
-                                    {pretty(req.progressState ?? req.state)}
-                                    {req.reason ? ` · ${pretty(req.reason)}` : ''}
-                                  </small>
-                                </div>
-                                {hasRequirementActions(req) && (
-                                  <button
-                                    className="wf-link"
-                                    aria-label={t('workflow.labels.actionsFor', {
-                                      document:
-                                        req.labelSnapshot ??
-                                        req.label ??
-                                        t('workflow.text.visitDocument'),
-                                    })}
-                                    aria-haspopup="dialog"
-                                    disabled={busy}
-                                    onClick={() => void openRequirementActions(visit, req)}
-                                  >
-                                    {t('workflow.text.actions')}
-                                    <span aria-hidden="true">→</span>
-                                  </button>
-                                )}
-                              </div>
-                            ))}
-                          </section>
-                        ))
-                    ) : (
-                      <Empty title={t('workflow.text.readyForTheNextChapter')}>
-                        {t('workflow.text.thisPatientHasNoUpcomingAppointments')}
-                      </Empty>
-                    ))}
-                  {tab === 'Documents' && (
-                    <>
-                      <div className="wf-filters">
-                        <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-                          {t('workflow.text.activeDocuments')}
-                        </button>
-                        <button
-                          aria-pressed={filter === 'archived'}
-                          onClick={() => setFilter('archived')}
-                        >
-                          {t('workflow.text.archived')}
-                        </button>
-                      </div>
-                      {documentsList(docs)}
-                      {moreButton('documents')}
-                    </>
-                  )}
-                  {tab === 'Requests' && can('documentsRead') && (
-                    <StaffPaperwork
-                      adapter={adapter}
-                      patientId={patient.id}
-                      canReview={can('document.review') && can('patientsRead')}
-                      canUpdate={can('patient.update')}
-                      canPortalManage={
-                        snapshot.capabilities?.paperworkManage === true &&
-                        can('configuration.manage') &&
-                        can('documentsRead')
-                      }
-                      onChanged={() => setReload((value) => value + 1)}
-                    />
-                  )}
-                  {tab === 'Requests' && (
-                    <RequestCards
-                      requests={snapshot.requests.filter((r) => r.patientId === patient.id)}
-                      zone={zone}
-                      canSend={can('request.send')}
-                      busy={busy}
-                      onAction={(path, body, record, message) =>
-                        void quickAction(path, body, record, message)
-                      }
-                      onCancel={(request) => setModal({ kind: 'request-cancel', request })}
-                    />
-                  )}
-                  {tab === 'Activity' && (
-                    <ol className="wf-activity">
-                      {activity.length ? (
-                        activity.map((event) => (
-                          <li key={event.id}>
-                            <strong>
-                              {adapter.preview &&
-                              event.summary === 'Synthetic insurance card added for staff review'
-                                ? t('workflow.demo.activityAdded')
-                                : adapter.preview && event.summary === 'Synthetic preview change'
-                                  ? t('workflow.demo.activityChanged')
-                                  : (event.summary ?? workflowActivity(locale, event.action))}
-                            </strong>
-                            <small>
-                              {adapter.preview && event.actorLabel === 'Demo staff'
-                                ? t('workflow.demo.staff')
-                                : (event.actorLabel ?? t('workflow.text.careTeam'))}{' '}
-                              · {dateTime(event.createdAt ?? event.occurredAt, zone, true)}
-                              {event.outcome ? ` · ${pretty(event.outcome)}` : ''}
-                            </small>
-                          </li>
-                        ))
-                      ) : (
-                        <Empty title={t('workflow.text.noActivityToShow')}>
-                          {t('workflow.text.authorizedWorkflowEventsWillAppearHere')}
-                        </Empty>
-                      )}
-                    </ol>
-                  )}
-                </>
-              )}
-            </>
+                )
+              }
+            />
           )}
           {view === 'Documents' && (
-            <>
-              <div className="wf-toolbar">
-                <label className="wf-search">
-                  {t('workflow.text.findADocument')}
-                  <input
-                    type="search"
-                    value={search}
-                    placeholder={t('workflow.text.searchLoadedDocumentsOrPatients')}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </label>
-                {can('document.upload') && (
-                  <button
-                    className="wf-button wf-primary"
-                    onClick={() => setModal({ kind: 'upload' })}
-                  >
-                    {t('workflow.text.uploadDocumentLabel')}
-                  </button>
-                )}
-              </div>
-              <div className="wf-filters">
-                {[
-                  ['all', t('workflow.text.allDocuments')],
-                  ['review', t('workflow.text.needsReview')],
-                  ['archived', t('workflow.text.archived')],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
-                    aria-pressed={filter === value}
-                    onClick={() => setFilter(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {documentsList(docs)}
-              {moreButton('documents')}
-            </>
+            <DocumentsView
+              search={search}
+              filter={filter}
+              can={can}
+              onSearch={setSearch}
+              onFilter={setFilter}
+              onUpload={() => setModal({ kind: 'upload' })}
+            >
+              {documentList}
+            </DocumentsView>
           )}
           {view === 'Templates' && studioOpen && (
             <FormsStudio
@@ -1949,65 +1392,19 @@ export function WorkflowWorkspace({
             />
           )}
           {view === 'Templates' && !studioOpen && (
-            <>
-              {can('configuration.manage') && (
-                <WorkflowSetup
-                  snapshot={snapshot}
-                  adapter={adapter}
-                  onChanged={() => setReload((r) => r + 1)}
-                />
-              )}
-              <div className="wf-actions">
-                {moreButton('providers')}
-                {moreButton('visitTypes')}
-                {moreButton('documentTypes')}
-              </div>
-              <div className="wf-section-head">
-                <h2>{t('workflow.text.practiceTemplates')}</h2>
-                {can('configuration.manage') && (
-                  <div className="wf-actions">
-                    <button className="wf-button" onClick={() => setModal({ kind: 'template' })}>
-                      {t('workflow.text.newTemplate')}
-                    </button>
-                    <button className="wf-button wf-primary" onClick={() => openStudio(null)}>
-                      ＋ {t('workflow.studio.new')}
-                    </button>
-                  </div>
-                )}
-              </div>
-              {snapshot.templates.length ? (
-                <div className="wf-template-grid">
-                  {snapshot.templates.map((template) => (
-                    <button
-                      key={template.id}
-                      className="wf-template-card"
-                      onClick={() => {
-                        setError('');
-                        setTemplateId(template.id);
-                      }}
-                    >
-                      <span aria-hidden="true">▧</span>
-                      <Badge tone={template.publishedVersionId ? 'success' : 'neutral'}>
-                        {template.publishedVersionId
-                          ? t('workflow.text.published')
-                          : t('workflow.text.draft')}
-                      </Badge>
-                      <h3>{template.name ?? template.title}</h3>
-                      <p>
-                        {snapshot.documentTypes.find((d) => d.id === template.documentTypeId)
-                          ?.name ?? t('workflow.text.documentTemplate')}
-                      </p>
-                      <span className="wf-link">{t('workflow.text.openTemplate')}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <Empty title={t('workflow.text.buildAFamiliarWelcome')}>
-                  {t('workflow.text.createATemplateForDocumentsYourPracticeUsesRegularly')}
-                </Empty>
-              )}
-              {moreButton('templates')}
-            </>
+            <TemplatesView
+              snapshot={snapshot}
+              adapter={adapter}
+              can={can}
+              onChanged={() => setReload((r) => r + 1)}
+              onNewTemplate={() => setModal({ kind: 'template' })}
+              onOpenStudio={() => openStudio(null)}
+              onOpenTemplate={(id) => {
+                setError('');
+                setTemplateId(id);
+              }}
+              moreButton={moreButton}
+            />
           )}
         </>
       )}
@@ -2026,532 +1423,83 @@ export function WorkflowWorkspace({
         {toast && <span>✓ {localizeNotice(t, toast)}</span>}
       </div>
       {snapshot && requirementAction && (
-        <Modal
-          title={
-            requirementAction.requirement.labelSnapshot ??
-            requirementAction.requirement.label ??
-            t('workflow.text.visitDocumentLabel')
-          }
-          description={`${patientName(snapshot.patients.find((person) => person.id === requirementAction.appointment.patientId))} · ${pretty(requirementAction.requirement.progressState ?? requirementAction.requirement.state)}`}
+        <RequirementActionsDialog
+          context={requirementAction}
+          snapshot={snapshot}
+          preview={adapter.preview}
+          loading={requirementLoading}
+          error={error}
+          secureFileUrl={secureFileUrl}
           busy={busy}
-          onClose={() => !busy && closeRequirementActions()}
-        >
-          <div className="wf-modal-content">
-            {error && (
-              <div className="wf-notice wf-error" role="alert">
-                {localizeNotice(t, error)}
-              </div>
-            )}
-            {requirementLoading && (
-              <AccessLoading label={t('workflow.text.checkingTheLatestDocumentVersion')} panel />
-            )}
-            {secureFileUrl && (
-              <a
-                className="wf-button wf-primary"
-                href={secureFileUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('workflow.text.openSecureFile')}
-              </a>
-            )}
-            <div className="wf-action-menu">
-              {requirementCanReview && (
-                <button
-                  className="wf-action-option"
-                  disabled={busy || requirementLoading}
-                  onClick={() =>
-                    chooseRequirementAction({
-                      kind: 'review',
-                      document: requirementTarget!.document!,
-                      versionId: requirementFile!.id,
-                      appointment: requirementAction.appointment,
-                      requirement: requirementAction.requirement,
-                    })
-                  }
-                >
-                  <strong>{t('workflow.text.reviewReceivedDocument')}</strong>
-                  <span>
-                    {t('workflow.text.acceptThisVersionOrMarkItAsNeedingAReplacementForThisVisit')}
-                  </span>
-                </button>
-              )}
-              {can('documentsRead') &&
-                requirementTarget?.document &&
-                requirementFile?.status === 'available' &&
-                !requirementTarget.document.archivedAt && (
-                  <button
-                    className="wf-action-option"
-                    disabled={busy || requirementLoading}
-                    onClick={() =>
-                      void viewDocument({
-                        ...requirementTarget.document!,
-                        candidateVersion: requirementFile,
-                      })
-                    }
-                  >
-                    <strong>
-                      {requirementAction.requirement.progressState === 'satisfied'
-                        ? t('workflow.text.viewAcceptedEvidence')
-                        : t('workflow.text.viewReceivedDocument')}
-                    </strong>
-                    <span>{t('workflow.text.prepareASecureViewOfTheExactLinkedFile')}</span>
-                  </button>
-                )}
-              {can('documentsRead') &&
-                requirementTarget?.document &&
-                (!requirementCanReview || requirementTarget.document.candidateVersionId) && (
-                  <button
-                    className="wf-action-option"
-                    disabled={busy || requirementLoading}
-                    onClick={() => {
-                      setDocumentId(requirementTarget.document!.id);
-                      setSecureFileUrl('');
-                      closeRequirementActions();
-                    }}
-                  >
-                    <strong>{t('workflow.text.openVersionHistory')}</strong>
-                    <span>
-                      {t(
-                        'workflow.text.inspectProcessingReviewsAndAnyVersionThatNeedsToBeMadeCurrent',
-                      )}
-                    </span>
-                  </button>
-                )}
-              {can('documentsRead') && !requirementTarget?.document && !requirementLoading && (
-                <button
-                  className="wf-action-option"
-                  disabled={busy}
-                  onClick={() => {
-                    openPatient(requirementAction.appointment.patientId);
-                    setTab('Documents');
-                    closeRequirementActions();
-                  }}
-                >
-                  <strong>{t('workflow.text.openPatientDocuments')}</strong>
-                  <span>{t('workflow.text.findAndReviewTheDocumentThatBelongsToThisPatient')}</span>
-                </button>
-              )}
-              {requirementActive && !requirementWaived && can('document.upload') && (
-                <button
-                  className="wf-action-option"
-                  disabled={busy || requirementLoading}
-                  onClick={() =>
-                    chooseRequirementAction({
-                      kind: 'upload',
-                      patientId: requirementAction.appointment.patientId,
-                      appointment: requirementAction.appointment,
-                      requirement: requirementAction.requirement,
-                      document: requirementTarget?.document?.archivedAt
-                        ? undefined
-                        : requirementTarget?.document,
-                    })
-                  }
-                >
-                  <strong>
-                    {requirementTarget?.document && !requirementTarget.document.archivedAt
-                      ? t('workflow.text.uploadAReplacement')
-                      : t('workflow.text.uploadADocument')}
-                  </strong>
-                  <span>
-                    {t(
-                      'workflow.text.addAFileForThisRequirementSafetyChecksAndReviewRemainRequired',
-                    )}
-                  </span>
-                </button>
-              )}
-              {requirementActive && !requirementWaived && can('request.send') && (
-                <button
-                  className="wf-action-option"
-                  disabled={busy}
-                  onClick={() => {
-                    if (existingRequirementRequest) {
-                      openPatient(requirementAction.appointment.patientId);
-                      setTab('Requests');
-                      closeRequirementActions();
-                    } else {
-                      chooseRequirementAction({
-                        kind: 'request',
-                        patientId: requirementAction.appointment.patientId,
-                        appointment: requirementAction.appointment,
-                        requirement: requirementAction.requirement,
-                      });
-                    }
-                  }}
-                >
-                  <strong>
-                    {existingRequirementRequest
-                      ? t('workflow.text.viewOpenPatientRequest')
-                      : t('workflow.text.requestFromPatient')}
-                  </strong>
-                  <span>
-                    {existingRequirementRequest
-                      ? t('workflow.text.checkDeliveryRemindThePatientOrManageTheExistingRequest')
-                      : t(
-                          'workflow.text.askThePatientToProvideThisVisitDocumentThroughASecureRequest',
-                        )}
-                  </span>
-                </button>
-              )}
-              {requirementActive &&
-                !requirementWaived &&
-                can('documentsRead') &&
-                can('document.review') &&
-                requirementAction.requirement.progressState !== 'satisfied' && (
-                  <button
-                    className="wf-action-option"
-                    disabled={busy}
-                    onClick={() =>
-                      chooseRequirementAction({
-                        kind: 'evidence',
-                        patientId: requirementAction.appointment.patientId,
-                        appointment: requirementAction.appointment,
-                        requirement: requirementAction.requirement,
-                      })
-                    }
-                  >
-                    <strong>{t('workflow.text.useAnExistingDocument')}</strong>
-                    <span>
-                      {t('workflow.text.selectEligibleEvidenceAlreadyStoredForThisPatient')}
-                    </span>
-                  </button>
-                )}
-              {requirementActive && can('requirement.waive', requirementAction.requirement) && (
-                <button
-                  className="wf-action-option wf-action-exception"
-                  disabled={busy}
-                  onClick={() =>
-                    chooseRequirementAction({
-                      kind: requirementWaived ? 'revoke' : 'waiver',
-                      appointment: requirementAction.appointment,
-                      requirement: requirementAction.requirement,
-                    })
-                  }
-                >
-                  <strong>
-                    {requirementWaived
-                      ? t('workflow.text.revokeWaiver')
-                      : t('workflow.text.waiveRequirement')}
-                  </strong>
-                  <span>
-                    {requirementWaived
-                      ? t('workflow.text.requireThisDocumentAgainAndRecordTheReason')
-                      : t(
-                          'workflow.text.recordAReasonThisVisitCanProceedWithoutTheRequiredDocument',
-                        )}
-                  </span>
-                </button>
-              )}
-            </div>
-            <footer className="wf-dialog-footer">
-              <button
-                className="wf-button"
-                type="button"
-                disabled={busy}
-                onClick={closeRequirementActions}
-              >
-                {t('workflow.text.close')}
-              </button>
-            </footer>
-          </div>
-        </Modal>
+          can={can}
+          onClose={closeRequirementActions}
+          onOpenModal={chooseRequirementAction}
+          onViewDocument={(document) => void viewDocument(document)}
+          onOpenHistory={(id) => {
+            setDocumentId(id);
+            setSecureFileUrl('');
+            closeRequirementActions();
+          }}
+          onOpenPatientTab={openPatientTab}
+        />
       )}
       {snapshot && selectedDocument && (
-        <Modal
-          title={selectedDocument.title ?? t('workflow.text.document')}
-          description={t('workflow.document.historyDescription', {
-            patient: patientName(
-              snapshot.patients.find((p) => p.id === selectedDocument.patientId),
-            ),
-          })}
-          onClose={() => !busy && setDocumentId(null)}
+        <DocumentDialog
+          document={selectedDocument}
+          snapshot={snapshot}
+          error={error}
+          secureFileUrl={secureFileUrl}
           busy={busy}
-        >
-          <div className="wf-modal-content">
-            {error && (
-              <div className="wf-notice wf-error" role="alert">
-                {localizeNotice(t, error)}
-              </div>
-            )}
-            <div className="wf-section-head">
-              <Badge>{pretty(documentState(selectedDocument))}</Badge>
-              <span className="wf-muted">
-                {t('workflow.document.revision', {
-                  revision: formatNumber(selectedDocument.revision ?? 1),
-                })}
-              </span>
-            </div>
-            <div className="wf-document-preview">
-              <span aria-hidden="true">▤</span>
-              <h3>
-                {docVersion(selectedDocument)?.originalFilename ??
-                  docVersion(selectedDocument)?.fileName ??
-                  t('workflow.text.preparedDocument')}
-              </h3>
-              <p>{t('workflow.text.openTheSecurelyStoredFileToReviewItsContents')}</p>
-              <button
-                className="wf-button"
-                disabled={
-                  busy ||
-                  !docVersion(selectedDocument) ||
-                  ['processing', 'quarantined', 'rejected_scan', 'reserved'].includes(
-                    docVersion(selectedDocument)?.status ?? '',
-                  )
-                }
-                onClick={() => void viewDocument(selectedDocument)}
-              >
-                {t('workflow.text.prepareSecureView')}
-              </button>
-              {secureFileUrl && (
-                <a
-                  className="wf-button wf-primary"
-                  href={secureFileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t('workflow.text.openDocument')}
-                </a>
-              )}
-            </div>
-            <h3>{t('workflow.text.versionHistory')}</h3>
-            <ol className="wf-activity">
-              {(selectedDocument.versions ?? [docVersion(selectedDocument)].filter(Boolean)).map(
-                (version, index) =>
-                  version && (
-                    <li key={version.id}>
-                      <strong>
-                        {t('workflow.document.version', {
-                          version: formatNumber(version.versionNumber ?? index + 1),
-                        })}{' '}
-                        ·{' '}
-                        {version.originalFilename ??
-                          version.fileName ??
-                          t('workflow.text.preparedDocument')}
-                      </strong>
-                      <small>
-                        {pretty(
-                          version.review?.decision ??
-                            version.reviewStatus ??
-                            version.status ??
-                            'unreviewed',
-                        )}{' '}
-                        ·{' '}
-                        {version.createdAt
-                          ? dateTime(version.createdAt, zone, true)
-                          : t('workflow.text.storedVersion')}
-                      </small>
-                      {version.id !== selectedDocument.currentVersionId &&
-                        version.status === 'available' &&
-                        can('document.upload') &&
-                        !selectedDocument.archivedAt && (
-                          <button
-                            className="wf-link"
-                            disabled={busy}
-                            onClick={() =>
-                              void quickAction(
-                                `documents/${selectedDocument.id}/current-version`,
-                                {
-                                  documentVersionId: version.id,
-                                  reasonCode: 'selected_valid_candidate',
-                                },
-                                selectedDocument,
-                                t('workflow.text.currentDocumentVersionUpdated'),
-                              )
-                            }
-                          >
-                            {t('workflow.text.makeCurrent')}
-                          </button>
-                        )}
-                    </li>
-                  ),
-              )}
-            </ol>
-            {snapshot.relatedPagination?.documentVersions?.[selectedDocument.id]?.hasMore && (
-              <button
-                className="wf-button"
-                disabled={!!pageBusy}
-                onClick={() => void loadHistory('documentVersions', selectedDocument.id)}
-              >
-                {pageBusy ? (
-                  <AccessLoading label={t('workflow.text.loading')} inline />
-                ) : (
-                  t('workflow.text.loadEarlierVersions')
-                )}
-              </button>
-            )}
-            <div className="wf-actions">
-              {can('document.review', selectedDocument) && !selectedDocument.archivedAt && (
-                <button
-                  className="wf-button wf-primary"
-                  disabled={
-                    busy ||
-                    !docVersion(selectedDocument) ||
-                    selectedDocument.currentVersionId !== docVersion(selectedDocument)?.id ||
-                    ['processing', 'quarantined', 'reserved'].includes(
-                      docVersion(selectedDocument)?.status ?? '',
-                    )
-                  }
-                  onClick={() => {
-                    setDocumentId(null);
-                    setModal({
-                      kind: 'review',
-                      document: selectedDocument,
-                      appointment: snapshot.appointments
-                        .filter(
-                          (a) =>
-                            a.patientId === selectedDocument.patientId &&
-                            !['cancelled', 'completed', 'no_show'].includes(a.status) &&
-                            a.requirements?.some(
-                              (r) => r.documentTypeId === selectedDocument.documentTypeId,
-                            ),
-                        )
-                        .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))[0],
-                    });
-                  }}
-                >
-                  {t('workflow.text.reviewThisVersion')}
-                </button>
-              )}
-              {can('document.upload') && !selectedDocument.archivedAt && (
-                <button
-                  className="wf-button"
-                  onClick={() => {
-                    setDocumentId(null);
-                    setModal({
-                      kind: 'upload',
-                      patientId: selectedDocument.patientId,
-                      document: selectedDocument,
-                    });
-                  }}
-                >
-                  {t('workflow.text.uploadReplacement')}
-                </button>
-              )}
-              {can('document.archive', selectedDocument) && (
-                <button
-                  className="wf-link wf-danger"
-                  onClick={() => {
-                    setDocumentId(null);
-                    setModal({
-                      kind: selectedDocument.archivedAt ? 'restore' : 'archive',
-                      document: selectedDocument,
-                    });
-                  }}
-                >
-                  {selectedDocument.archivedAt
-                    ? t('workflow.text.restoreDocument')
-                    : t('workflow.text.archiveDocument')}
-                </button>
-              )}
-            </div>
-          </div>
-        </Modal>
+          pageBusy={pageBusy}
+          can={can}
+          onClose={() => setDocumentId(null)}
+          onOpenModal={(next) => {
+            setDocumentId(null);
+            setModal(next);
+          }}
+          onViewDocument={(document) => void viewDocument(document)}
+          onMakeCurrent={(documentVersionId) =>
+            void quickAction(
+              `documents/${selectedDocument.id}/current-version`,
+              { documentVersionId, reasonCode: 'selected_valid_candidate' },
+              selectedDocument,
+              t('workflow.text.currentDocumentVersionUpdated'),
+            )
+          }
+          onLoadHistory={() => void loadHistory('documentVersions', selectedDocument.id)}
+        />
       )}
       {snapshot && selectedTemplate && (
-        <Modal
-          title={selectedTemplate.name ?? selectedTemplate.title ?? t('workflow.text.template')}
-          description={t('workflow.text.publishedVersionsArePreservedEditsCreateANewDraft')}
+        <TemplateDialog
+          template={selectedTemplate}
+          snapshot={snapshot}
+          error={error}
           busy={busy}
-          onClose={() => !busy && setTemplateId(null)}
-        >
-          <div className="wf-modal-content">
-            {error && (
-              <div className="wf-notice wf-error" role="alert">
-                {localizeNotice(t, error)}
-              </div>
-            )}
-            {selectedTemplate.versions?.map((version) => (
-              <article className="wf-request" key={version.id}>
-                <div className="wf-section-head">
-                  <h3>
-                    {t('workflow.document.version', {
-                      version: formatNumber(version.versionNumber ?? 1),
-                    })}
-                  </h3>
-                  <Badge>{pretty(version.state ?? version.status ?? 'draft')}</Badge>
-                </div>
-                <p className="wf-prewrap">{version.content}</p>
-                {can('configuration.manage', selectedTemplate) && version.state !== 'published' && (
-                  <button
-                    className="wf-button"
-                    disabled={busy}
-                    onClick={() =>
-                      void quickAction(
-                        `templates/${selectedTemplate.id}/publication`,
-                        {
-                          versionId: version.id,
-                          ...(version.schemaVersion === 2
-                            ? {
-                                expectedDraftRevision:
-                                  version.revision ?? version.concurrency?.revision ?? 1,
-                              }
-                            : {}),
-                        },
-                        selectedTemplate,
-                        t('workflow.text.templatePublished'),
-                      )
+          pageBusy={pageBusy}
+          can={can}
+          onClose={() => setTemplateId(null)}
+          onOpenModal={(next) => {
+            setTemplateId(null);
+            setModal(next);
+          }}
+          onOpenStudio={(initialTab) => openStudio(selectedTemplate, initialTab)}
+          onPublish={(version) =>
+            void quickAction(
+              `templates/${selectedTemplate.id}/publication`,
+              {
+                versionId: version.id,
+                ...(version.schemaVersion === 2
+                  ? {
+                      expectedDraftRevision: version.revision ?? version.concurrency?.revision ?? 1,
                     }
-                  >
-                    {t('workflow.text.publishThisVersion')}
-                  </button>
-                )}
-              </article>
-            ))}
-            {snapshot.relatedPagination?.templateVersions?.[selectedTemplate.id]?.hasMore && (
-              <button
-                className="wf-button"
-                disabled={!!pageBusy}
-                onClick={() => void loadHistory('templateVersions', selectedTemplate.id)}
-              >
-                {pageBusy ? (
-                  <AccessLoading label={t('workflow.text.loading')} inline />
-                ) : (
-                  t('workflow.text.loadEarlierVersions')
-                )}
-              </button>
-            )}
-            <div className="wf-actions">
-              <button className="wf-button wf-primary" onClick={() => openStudio(selectedTemplate)}>
-                {t('workflow.studio.open')}
-              </button>
-              {can('configuration.manage', selectedTemplate) && (
-                <button
-                  className="wf-button"
-                  onClick={() => {
-                    if (selectedTemplate.versions?.some((version) => version.schemaVersion === 2)) {
-                      openStudio(selectedTemplate);
-                    } else {
-                      setTemplateId(null);
-                      setModal({ kind: 'template', template: selectedTemplate });
-                    }
-                  }}
-                >
-                  {t('workflow.text.createNewDraft')}
-                </button>
-              )}
-              {can('document.upload') && (
-                <button
-                  className="wf-button wf-primary"
-                  disabled={!selectedTemplate.publishedVersionId}
-                  onClick={() => {
-                    if (
-                      selectedTemplate.versions?.find(
-                        (version) => version.id === selectedTemplate.publishedVersionId,
-                      )?.schemaVersion === 2
-                    ) {
-                      openStudio(selectedTemplate, 'signing');
-                    } else {
-                      setTemplateId(null);
-                      setModal({ kind: 'prepare', template: selectedTemplate });
-                    }
-                  }}
-                >
-                  {t('workflow.text.prepareForPatient')}
-                </button>
-              )}
-            </div>
-          </div>
-        </Modal>
+                  : {}),
+              },
+              selectedTemplate,
+              t('workflow.text.templatePublished'),
+            )
+          }
+          onLoadHistory={() => void loadHistory('templateVersions', selectedTemplate.id)}
+        />
       )}
       {snapshot && modal && (
         <WorkflowForm

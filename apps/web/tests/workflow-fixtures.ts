@@ -7,11 +7,13 @@ import {
   type ReactNode,
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type {
-  WorkflowAdapter,
-  WorkflowAppointment,
-  WorkflowDocument,
-  WorkflowSnapshot,
+import type { PermissionCheck } from '../src/components/workflow/workspace/workspace-model';
+import {
+  allowed,
+  type WorkflowAdapter,
+  type WorkflowAppointment,
+  type WorkflowDocument,
+  type WorkflowSnapshot,
 } from '../src/lib/api/workflow';
 
 /** Synthetic records for rendering the workflow screens in Node. */
@@ -70,6 +72,30 @@ export function snapshot(changes: Partial<WorkflowSnapshot> = {}): WorkflowSnaps
     ...changes,
   };
 }
+
+/** The app's own permission rules, for an administrator and for staff who can only read. */
+const grant =
+  (names: string[]): PermissionCheck =>
+  (action, record) =>
+    allowed(record, action, Object.fromEntries(names.map((name) => [name, true])));
+const readPermissions = ['patientsRead', 'appointmentsRead', 'documentsRead'];
+export const readOnly = grant(readPermissions);
+export const fullAccess = grant([
+  ...readPermissions,
+  'patientsCreate',
+  'patientsUpdate',
+  'appointmentsCreate',
+  'appointmentsUpdate',
+  'documentsUpload',
+  'documentsReview',
+  'documentsArchive',
+  'requestsSend',
+  'requirementsWaive',
+  'requirementsManage',
+  'configurationManage',
+  'activityRead',
+  'workManage',
+]);
 
 const unexpected = async (): Promise<never> => {
   throw new Error('Rendering must not call the API.');
